@@ -569,3 +569,62 @@ button.tier[aria-pressed='true'] {
 .chip-ativo {
   background: var(--rosa-claro);
 }
+/* Memórias */
+.capitulo {
+  margin-bottom: 24px;
+}
+
+.capitulo-titulo {
+  margin: 0 0 10px;
+  color: var(--rosa-escuro);
+  font-family: var(--fonte-titulo);
+  font-size: 1.3rem;
+  font-style: italic;
+  font-weight: normal;
+  text-transform: capitalize;
+}
+
+.fotos-memoria {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.foto-memoria {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--raio);
+}
+
+.fotos-edicao {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fotos-edicao li {
+  position: relative;
+}
+
+.foto-miniatura {
+  aspect-ratio: 1;
+  border-radius: 12px;
+}
+
+.foto-tirar {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(90 58 68 / 0.75);
+  color: var(--creme);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}

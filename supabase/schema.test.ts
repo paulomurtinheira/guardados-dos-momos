@@ -660,3 +660,160 @@ describe('presentes', () => {
     })
   })
 })
+describe('memórias', () => {
+  let casalId = ''
+  let euPaulo = ''
+  let memoriaId = ''
+
+  beforeAll(async () => {
+    casalId = (await como<{ id: string }>(PAULO, 'select id from public.casais'))[0].id
+    euPaulo = (await como<{ membro_id: string }>(PAULO, 'select membro_id from public.aparelhos'))[0].membro_id
+    if ((await como(OUTRO, 'select 1 from public.aparelhos')).length === 0) {
+      await como(OUTRO, `select public.criar_casal('Outra')`)
+    }
+  })
+
+  const foto = (n: number) => `${casalId}/foto-${n}.jpg`
+
+  it('qualquer um cria uma memória; o casal e quem a criou preenchem-se sozinhos', async () => {
+    const [m] = await como<{ id: string; casal_id: string; criado_por: string }>(
+      PAULO,
+      `insert into public.memorias (titulo, dia, texto) values ('Primeiro jantar', '2024-10-18', 'Foi lindo') returning id, casal_id, criado_por`,
+    )
+    memoriaId = m.id
+    expect(m.casal_id).toBe(casalId)
+    expect(m.criado_por).toBe(euPaulo)
+  })
+
+  it('os dois vêem; outros casais e quem não tem casal não', async () => {
+    expect(await como(ELA, 'select 1 from public.memorias')).toHaveLength(1)
+    expect(await como(OUTRO, 'select 1 from public.memorias')).toEqual([])
+    expect(await como(INTRUSO, 'select 1 from public.memorias')).toEqual([])
+    await expect(como(null, 'select 1 from public.memorias')).rejects.toThrow(/permission denied/)
+  })
+
+  it('ninguém escolhe o casal nem quem criou', async () => {
+    await expect(
+      como(PAULO, `insert into public.memorias (casal_id, titulo, dia) values ($1, 'x', '2025-01-01')`, [casalId]),
+    ).rejects.toThrow(/permission denied/)
+    await expect(
+      como(PAULO, `update public.memorias set casal_id = gen_random_uuid()`),
+    ).rejects.toThrow(/permission denied/)
+  })
+
+  it('título vazio ou comprido, texto enorme e falta de dia são recusados', async () => {
+    await expect(
+      como(PAULO, `insert into public.memorias (titulo, dia) values ('  ', '2025-01-01')`),
+    ).rejects.toThrow(/check/)
+    await expect(
+      como(PAULO, `insert into public.memorias (titulo, dia) values ($1, '2025-01-01')`, ['x'.repeat(81)]),
+    ).rejects.toThrow(/check/)
+    await expect(
+      como(PAULO, `insert into public.memorias (titulo, dia, texto) values ('x', '2025-01-01', $1)`, ['x'.repeat(3001)]),
+    ).rejects.toThrow(/check/)
+    await expect(como(PAULO, `insert into public.memorias (titulo) values ('x')`)).rejects.toThrow(/null value/)
+  })
+
+  it('quem não tem casal não cria memórias', async () => {
+    await expect(
+      como(INTRUSO, `insert into public.memorias (titulo, dia) values ('x', '2025-01-01')`),
+    ).rejects.toThrow(/null value|row-level security/)
+  })
+
+  it('a outra pessoa também edita; outro casal não edita nem apaga', async () => {
+    expect(
+      await como(ELA, `update public.memorias set titulo = 'Nosso primeiro jantar' where id = $1 returning id`, [memoriaId]),
+    ).toHaveLength(1)
+    expect(await como(OUTRO, `update public.memorias set titulo = 'Hackeado' returning id`)).toEqual([])
+    expect(await como(OUTRO, `delete from public.memorias returning id`)).toEqual([])
+    expect(await como(INTRUSO, `delete from public.memorias returning id`)).toEqual([])
+  })
+
+  describe('fotos', () => {
+    it('acrescentam-se fotos da pasta do casal, e os dois vêem', async () => {
+      await como(PAULO, `insert into public.memoria_fotos (memoria_id, caminho, ordem) values ($1, $2, 0)`, [
+        memoriaId,
+        foto(0),
+      ])
+      const vistas = await como<{ caminho: string; casal_id: string }>(ELA, 'select caminho, casal_id from public.memoria_fotos')
+      expect(vistas).toEqual([{ caminho: foto(0), casal_id: casalId }])
+    })
+
+    it('no máximo 6 fotos por memória', async () => {
+      for (let n = 1; n <= 5; n++) {
+        await como(ELA, `insert into public.memoria_fotos (memoria_id, caminho, ordem) values ($1, $2, $3)`, [
+          memoriaId,
+          foto(n),
+          n,
+        ])
+      }
+      await expect(
+        como(ELA, `insert into public.memoria_fotos (memoria_id, caminho, ordem) values ($1, $2, 6)`, [memoriaId, foto(6)]),
+      ).rejects.toThrow(/check/)
+      await expect(
+        como(ELA, `insert into public.memoria_fotos (memoria_id, caminho, ordem) values ($1, $2, 0)`, [memoriaId, foto(7)]),
+      ).rejects.toThrow(/unique|duplicate/)
+    })
+
+    it('o caminho tem de estar na pasta do casal', async () => {
+      await como(PAULO, `delete from public.memoria_fotos where ordem = 5`)
+      await expect(
+        como(PAULO, `insert into public.memoria_fotos (memoria_id, caminho, ordem) values ($1, 'outra-pasta/x.jpg', 5)`, [memoriaId]),
+      ).rejects.toThrow(/check/)
+    })
+
+    it('outros casais não vêem, não acrescentam fotos à memória nem as apagam', async () => {
+      expect(await como(OUTRO, 'select 1 from public.memoria_fotos')).toEqual([])
+      await expect(
+        como(OUTRO, `insert into public.memoria_fotos (memoria_id, caminho, ordem) values ($1, 'x/y.jpg', 5)`, [memoriaId]),
+      ).rejects.toThrow(/row-level security|check/)
+      await expect(
+        como(INTRUSO, `insert into public.memoria_fotos (memoria_id, caminho, ordem) values ($1, 'x/y.jpg', 5)`, [memoriaId]),
+      ).rejects.toThrow(/null value|row-level security|check/)
+      expect(await como(OUTRO, 'delete from public.memoria_fotos returning id')).toEqual([])
+      await expect(como(null, 'select 1 from public.memoria_fotos')).rejects.toThrow(/permission denied/)
+    })
+
+    it('ninguém escolhe o casal da foto', async () => {
+      await expect(
+        como(PAULO, `insert into public.memoria_fotos (memoria_id, casal_id, caminho, ordem) values ($1, $2, $3, 5)`, [
+          memoriaId,
+          casalId,
+          foto(5),
+        ]),
+      ).rejects.toThrow(/permission denied/)
+    })
+
+    it('o bucket é privado e só aceita JPEG pequenos', async () => {
+      const { rows } = await db.query<{ public: boolean; file_size_limit: number; mime: string }>(
+        `select public, file_size_limit, allowed_mime_types::text as mime from storage.buckets where id = 'memorias'`,
+      )
+      expect(rows).toEqual([{ public: false, file_size_limit: 1572864, mime: '{image/jpeg}' }])
+    })
+
+    it('só o casal envia, vê e apaga ficheiros na sua pasta', async () => {
+      await como(PAULO, `insert into storage.objects (bucket_id, name) values ('memorias', $1)`, [foto(0)])
+      expect(await como(ELA, `select 1 from storage.objects where bucket_id = 'memorias'`)).toHaveLength(1)
+      expect(await como(OUTRO, `select 1 from storage.objects where bucket_id = 'memorias'`)).toEqual([])
+      await expect(
+        como(OUTRO, `insert into storage.objects (bucket_id, name) values ('memorias', $1)`, [foto(9)]),
+      ).rejects.toThrow(/row-level security/)
+      await expect(
+        como(PAULO, `insert into storage.objects (bucket_id, name) values ('memorias', 'outra-pasta/x.jpg')`),
+      ).rejects.toThrow(/row-level security/)
+      // a pasta das fotos dos dates não dá acesso às memórias e vice-versa
+      expect(
+        await como(OUTRO, `delete from storage.objects where bucket_id = 'memorias' returning name`),
+      ).toEqual([])
+      expect(
+        await como(PAULO, `delete from storage.objects where bucket_id = 'memorias' returning name`),
+      ).toHaveLength(1)
+    })
+
+    it('apagar a memória apaga as linhas das fotos', async () => {
+      await como(ELA, `delete from public.memorias where id = $1`, [memoriaId])
+      const restam = await db.query('select 1 from public.memoria_fotos')
+      expect(restam.rows).toEqual([])
+    })
+  })
+})

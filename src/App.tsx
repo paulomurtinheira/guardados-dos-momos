@@ -3,7 +3,6 @@ import { useState } from 'react'
 import './App.css'
 import { Casca } from './components/Casca'
 import { LigarCasal } from './components/LigarCasal'
-import { Pagina } from './components/Pagina'
 import { TabBar, type SeparadorId } from './components/TabBar'
 import { useCasal, type AcoesCasal } from './hooks/useCasal'
 import { useSessao } from './hooks/useSessao'
@@ -11,6 +10,7 @@ import type { Casal, Membro } from './lib/casal'
 import { supabase } from './lib/supabase'
 import { Dates } from './pages/Dates'
 import { Inicio } from './pages/Inicio'
+import { Memorias } from './pages/Memorias'
 import { Presentes } from './pages/Presentes'
 import { Mais } from './pages/Mais'
 
@@ -107,14 +107,7 @@ function Principal({ cliente, casal, membros, eu, acoes }: PrincipalProps) {
         {ativo === 'inicio' && (
           <Inicio casal={casal} membros={membros} guardarDatas={acoes.guardarDatas} />
         )}
-        {ativo === 'memorias' && (
-          <Pagina
-            titulo="Memórias"
-            subtitulo="Um capítulo por mês"
-            icone="📖"
-            mensagemVazia="O livro dos nossos meses vai viver aqui. Em breve."
-          />
-        )}
+        {ativo === 'memorias' && <Memorias cliente={cliente} casalId={casal.id} />}
         {ativo === 'dates' && <Dates cliente={cliente} casalId={casal.id} membros={membros} eu={eu} />}
         {ativo === 'presentes' && <Presentes cliente={cliente} membros={membros} eu={eu} />}
         {ativo === 'mais' && <Mais casal={casal} membros={membros} eu={eu} />}

@@ -1,5 +1,5 @@
 -- Guardados dos Momos — Etapa 3: casal sem contas (nome + código do casal);
--- Etapa 4: dates, tiers e fotos; Etapa 5: presentes (no fim deste ficheiro).
+-- Etapa 4: dates, tiers e fotos; Etapa 5: presentes; Etapa 6: memórias (no fim deste ficheiro).
 -- Colar no Supabase: SQL Editor → New query → Run. Pode correr-se mais de uma vez.
 --
 -- Não há email nem palavra-passe. Cada telemóvel entra sozinho como utilizador anónimo
@@ -407,3 +407,109 @@ drop policy if exists reservas_apagar_a_minha on public.presente_reservas;
 create policy reservas_apagar_a_minha on public.presente_reservas
   for delete to authenticated
   using (reservado_por = public.meu_membro_id());
+-- ============================================================================
+-- Etapa 6: livro de memórias
+--
+--   memorias        uma memória: dia, título, texto (o livro agrupa-as por mês)
+--   memoria_fotos   até 6 fotos por memória
+--   Fotos           bucket privado "memorias", ficheiros em <id do casal>/<nome>.jpg
+-- ============================================================================
+
+create table if not exists public.memorias (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 80),
+  texto text check (texto is null or char_length(texto) <= 3000),
+  dia date not null,
+  criado_por uuid default public.meu_membro_id() references public.membros (id) on delete set null,
+  criado_em timestamptz not null default now()
+);
+
+create index if not exists memorias_casal_dia_idx on public.memorias (casal_id, dia desc);
+
+create table if not exists public.memoria_fotos (
+  id uuid primary key default gen_random_uuid(),
+  memoria_id uuid not null references public.memorias (id) on delete cascade,
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  -- caminho da foto no bucket "memorias": tem de estar na pasta do casal
+  caminho text not null check (char_length(caminho) <= 200 and caminho like casal_id::text || '/%'),
+  ordem integer not null default 0 check (ordem between 0 and 5),
+  criado_em timestamptz not null default now(),
+  unique (memoria_id, ordem)
+);
+
+alter table public.memorias enable row level security;
+alter table public.memoria_fotos enable row level security;
+
+revoke all on public.memorias from anon, authenticated;
+revoke all on public.memoria_fotos from anon, authenticated;
+
+-- casal_id e criado_por vêm sempre do próprio telemóvel (valores por defeito): ninguém os escolhe
+grant select, delete on public.memorias to authenticated;
+grant insert (titulo, texto, dia) on public.memorias to authenticated;
+grant update (titulo, texto, dia) on public.memorias to authenticated;
+grant select, delete on public.memoria_fotos to authenticated;
+grant insert (memoria_id, caminho, ordem) on public.memoria_fotos to authenticated;
+
+drop policy if exists memorias_ver on public.memorias;
+create policy memorias_ver on public.memorias
+  for select to authenticated
+  using (casal_id = public.meu_casal_id());
+
+drop policy if exists memorias_criar on public.memorias;
+create policy memorias_criar on public.memorias
+  for insert to authenticated
+  with check (casal_id = public.meu_casal_id());
+
+drop policy if exists memorias_editar on public.memorias;
+create policy memorias_editar on public.memorias
+  for update to authenticated
+  using (casal_id = public.meu_casal_id())
+  with check (casal_id = public.meu_casal_id());
+
+drop policy if exists memorias_apagar on public.memorias;
+create policy memorias_apagar on public.memorias
+  for delete to authenticated
+  using (casal_id = public.meu_casal_id());
+
+drop policy if exists memoria_fotos_ver on public.memoria_fotos;
+create policy memoria_fotos_ver on public.memoria_fotos
+  for select to authenticated
+  using (casal_id = public.meu_casal_id());
+
+-- A memória tem de ser do meu casal (o subselect só vê as do meu casal).
+-- O máximo de 6 fotos vem de "ordem entre 0 e 5" mais "unique (memoria_id, ordem)".
+drop policy if exists memoria_fotos_criar on public.memoria_fotos;
+create policy memoria_fotos_criar on public.memoria_fotos
+  for insert to authenticated
+  with check (
+    casal_id = public.meu_casal_id()
+    and exists (select 1 from public.memorias m where m.id = memoria_id)
+  );
+
+drop policy if exists memoria_fotos_apagar on public.memoria_fotos;
+create policy memoria_fotos_apagar on public.memoria_fotos
+  for delete to authenticated
+  using (casal_id = public.meu_casal_id());
+
+-- Ficheiros: bucket privado, só JPEG até 1,5 MB (a app reduz as fotos antes de as enviar).
+-- Cada casal só acede à pasta com o seu id.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('memorias', 'memorias', false, 1572864, array['image/jpeg'])
+on conflict (id) do update
+  set public = false, file_size_limit = 1572864, allowed_mime_types = array['image/jpeg'];
+
+drop policy if exists memorias_fotos_ver on storage.objects;
+create policy memorias_fotos_ver on storage.objects
+  for select to authenticated
+  using (bucket_id = 'memorias' and (storage.foldername(name))[1] = public.meu_casal_id()::text);
+
+drop policy if exists memorias_fotos_criar on storage.objects;
+create policy memorias_fotos_criar on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'memorias' and (storage.foldername(name))[1] = public.meu_casal_id()::text);
+
+drop policy if exists memorias_fotos_apagar on storage.objects;
+create policy memorias_fotos_apagar on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'memorias' and (storage.foldername(name))[1] = public.meu_casal_id()::text);
