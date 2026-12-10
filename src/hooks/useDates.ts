@@ -170,10 +170,20 @@ export function useDates(
 
     async definirTier(dateId, tier) {
       if (!eu) return 'Ainda a carregar. Tenta outra vez.'
-      const { error } = await cliente
+      // Não se usa "upsert": reescreveria também date_id e membro_id, e a base só deixa mudar a tier
+      const atualizada = await cliente
         .from('date_tiers')
-        .upsert({ date_id: dateId, membro_id: eu, tier }, { onConflict: 'date_id,membro_id' })
-      if (error) return mensagemDeErro(error)
+        .update({ tier })
+        .eq('date_id', dateId)
+        .eq('membro_id', eu)
+        .select('tier')
+      if (atualizada.error) return mensagemDeErro(atualizada.error)
+      if (!atualizada.data || atualizada.data.length === 0) {
+        const criada = await cliente
+          .from('date_tiers')
+          .insert({ date_id: dateId, membro_id: eu, tier })
+        if (criada.error) return mensagemDeErro(criada.error)
+      }
       await recarregar()
       return null
     },
