@@ -11,7 +11,19 @@ import webpush from 'npm:web-push@3.6.7'
 import { tratarPedido, type Base, type Enviar, type Linha } from './logica.ts'
 
 const URL_BASE = Deno.env.get('SUPABASE_URL')!
-const CHAVE_SERVICO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+// O Supabase dá a chave secret à função sozinho (SUPABASE_SECRET_KEYS, um JSON com as chaves).
+// A chave antiga (SUPABASE_SERVICE_ROLE_KEY) fica como alternativa para projetos mais antigos.
+function chaveDeServico(): string {
+  try {
+    const chaves = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}') as Record<string, string>
+    const primeira = Object.values(chaves)[0]
+    if (primeira) return primeira
+  } catch {
+    // cai na chave antiga
+  }
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+}
+const CHAVE_SERVICO = chaveDeServico()
 
 // Pública por desenho: é a mesma que a app usa para pedir licença ao telemóvel
 const VAPID_PUBLICA = 'BKp4t8X1Uy9pnG2LoMeAWb2QmNVnHwBJhRWeb6Lx67eVWIlaoTKIzA_AGuys93uT5S0Alx9IAFBaNw3n4RyYBp0'
@@ -24,12 +36,15 @@ async function rest(caminho: string, init: RequestInit = {}): Promise<Response> 
     ...init,
     headers: {
       apikey: CHAVE_SERVICO,
-      Authorization: `Bearer ${CHAVE_SERVICO}`,
+      // As chaves sb_secret_ não são JWT: vão só em "apikey". A chave antiga também vai em Authorization
+      ...(CHAVE_SERVICO.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${CHAVE_SERVICO}` }),
       'Content-Type': 'application/json',
       ...init.headers,
     },
   })
-  if (!resposta.ok && init.method !== 'DELETE') throw new Error(`${caminho}: ${resposta.status}`)
+  if (!resposta.ok && init.method !== 'DELETE') {
+    throw new Error(`${caminho}: ${resposta.status} ${await resposta.text()} (chave ${CHAVE_SERVICO.slice(0, 7)}…)`)
+  }
   return resposta
 }
 

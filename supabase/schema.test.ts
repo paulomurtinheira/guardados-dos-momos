@@ -22,6 +22,8 @@ const SIMULACAO_SUPABASE = `
   $$;
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  grant usage on schema public to service_role;
   grant usage on schema auth, public to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
   -- o Supabase dá tudo por defeito; o esquema tem de retirar o que não é preciso
@@ -1131,6 +1133,38 @@ describe('avisos no telemóvel (push)', () => {
     it('a pessoa apaga a sua; o par não apaga', async () => {
       expect(await como(ELA, 'delete from public.subscricoes_push returning id')).toEqual([])
       expect(await como(PAULO, 'delete from public.subscricoes_push returning id')).toHaveLength(1)
+    })
+  })
+
+  describe('a função "avisar" (chave de serviço)', () => {
+    const comoServico = async <T = Record<string, unknown>>(sql: string): Promise<T[]> => {
+      await db.exec('reset role')
+      await db.exec('set role service_role')
+      try {
+        return (await db.query<T>(sql)).rows
+      } finally {
+        await db.exec('reset role')
+      }
+    }
+
+    it('lê o que precisa para avisar', async () => {
+      for (const tabela of ['casais', 'membros', 'recados', 'memorias', 'dates', 'presentes', 'notas', 'subscricoes_push']) {
+        await expect(comoServico(`select 1 from public.${tabela} limit 1`)).resolves.toBeDefined()
+      }
+    })
+
+    it('regista avisos enviados, sem repetir a mesma chave', async () => {
+      await comoServico(`insert into public.avisos_enviados (chave) values ('teste:1')`)
+      expect(
+        await comoServico(`insert into public.avisos_enviados (chave) values ('teste:1') on conflict do nothing returning chave`),
+      ).toEqual([])
+    })
+
+    it('não escreve nem apaga em mais nada', async () => {
+      await expect(comoServico(`delete from public.casais`)).rejects.toThrow(/permission denied/)
+      await expect(comoServico(`update public.recados set texto = 'x'`)).rejects.toThrow(/permission denied/)
+      await expect(comoServico(`insert into public.recados (texto) values ('x')`)).rejects.toThrow(/permission denied/)
+      await expect(comoServico(`delete from public.avisos_enviados`)).rejects.toThrow(/permission denied/)
     })
   })
 

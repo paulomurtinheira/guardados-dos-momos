@@ -749,6 +749,14 @@ drop policy if exists subscricoes_push_apagar on public.subscricoes_push;
 create policy subscricoes_push_apagar on public.subscricoes_push
   for delete to authenticated using (membro_id = public.meu_membro_id());
 
+-- A função "avisar" entra com a chave de serviço (papel service_role): ignora as regras por linha,
+-- mas precisa de permissão nas tabelas. Só o mínimo: ler o que vai avisar, e gerir as subscrições
+-- e o registo de avisos enviados.
+grant select on public.casais, public.membros, public.recados, public.memorias, public.dates,
+  public.presentes, public.notas to service_role;
+grant select, delete on public.subscricoes_push to service_role;
+grant select, insert on public.avisos_enviados to service_role;
+
 -- Extensões que fazem os pedidos à função. Se não existirem (por exemplo, nos testes locais)
 -- o resto do esquema fica igual e os avisos simplesmente não saem.
 do $$
