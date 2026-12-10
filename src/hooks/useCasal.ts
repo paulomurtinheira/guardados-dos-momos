@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   casalDaLinha,
   marcosParaLinha,
@@ -9,6 +9,7 @@ import {
   type Membro,
 } from '../lib/casal'
 import { mensagemDeErro } from '../lib/erros'
+import { esquecerCasal, lembrarCasal, lerCasalLembrado } from '../lib/lembrar'
 
 export type EstadoCasal =
   | { tipo: 'a-carregar' }
@@ -36,8 +37,10 @@ export interface AcoesCasal {
  */
 export function useCasal(cliente: SupabaseClient): [EstadoCasal, AcoesCasal] {
   const [estado, setEstado] = useState<EstadoCasal>({ tipo: 'a-carregar' })
+  // A recuperação automática só se tenta uma vez por abertura da app
+  const jaTentouRecuperar = useRef(false)
 
-  const recarregar = useCallback(async () => {
+  const recarregar = useCallback(async function carregar(): Promise<void> {
     const [casais, membros, aparelhos] = await Promise.all([
       cliente.from('casais').select('id, codigo_convite, conhecemos, namoro').maybeSingle<LinhaCasal>(),
       cliente.from('membros').select('id, nome').order('criado_em'),
@@ -50,13 +53,29 @@ export function useCasal(cliente: SupabaseClient): [EstadoCasal, AcoesCasal] {
       // Se já havia dados, mantê-los: uma falha de rede ao voltar à app não deve apagar o ecrã
       setEstado((atual) => (atual.tipo === 'pronto' ? atual : { tipo: 'erro', mensagem }))
     } else if (!casais.data) {
+      // Sessão perdida (o iPhone pode fechar a app a meio de a renovar): se este telemóvel se
+      // lembra do código e do nome, entra outra vez sozinho em vez de pedir o código.
+      const lembrado = lerCasalLembrado(localStorage)
+      if (lembrado && !jaTentouRecuperar.current) {
+        jaTentouRecuperar.current = true
+        const { error } = await cliente.rpc('entrar_casal', {
+          p_codigo: lembrado.codigo,
+          p_nome: lembrado.nome,
+        })
+        if (!error) return carregar()
+        // O código ou o nome já não servem (casal apagado, por exemplo): deixar de insistir
+        esquecerCasal(localStorage)
+      }
       setEstado({ tipo: 'sem-casal' })
     } else {
+      const eu = aparelhos.data?.membro_id ?? null
+      const meuNome = (membros.data ?? []).find((m) => m.id === eu)?.nome
+      if (meuNome) lembrarCasal(localStorage, { codigo: casais.data.codigo_convite, nome: meuNome })
       setEstado({
         tipo: 'pronto',
         casal: casalDaLinha(casais.data),
         membros: (membros.data ?? []).map((m) => ({ id: m.id, nome: m.nome })),
-        eu: aparelhos.data?.membro_id ?? null,
+        eu,
       })
     }
   }, [cliente])
@@ -81,12 +100,14 @@ export function useCasal(cliente: SupabaseClient): [EstadoCasal, AcoesCasal] {
     async criarCasal(nome) {
       const { data, error } = await cliente.rpc('criar_casal', { p_nome: nome.trim() })
       if (error) return { erro: mensagemDeErro(error) }
+      lembrarCasal(localStorage, { codigo: String(data), nome })
       return { codigo: String(data) }
     },
 
     async entrarCasal(codigo, nome) {
       const { error } = await cliente.rpc('entrar_casal', { p_codigo: codigo, p_nome: nome.trim() })
       if (error) return mensagemDeErro(error)
+      lembrarCasal(localStorage, { codigo, nome })
       await recarregar()
       return null
     },

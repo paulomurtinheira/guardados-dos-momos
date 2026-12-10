@@ -1,19 +1,69 @@
+/* Cores. O tema claro é o de base; o escuro vem do atributo data-tema="escuro" que o
+   index.html (antes de a app abrir) e src/lib/tema.ts põem na raiz. */
 :root {
-  --creme: #fff8f3;
-  --creme-escuro: #f8ede6;
-  --rosa-claro: #f6c7d0;
-  --rosa: #e48fa2;
-  --rosa-escuro: #c9667d;
-  --texto: #5a3a44;
-  --texto-suave: #9a7b84;
+  --fundo: #fff9fb;
+  --superficie: #ffffff;
+  --superficie-2: #fff0f4;
+  --elevado: #ffffff;
+  --campo: #ffffff;
+  --borda: #fbe1e8;
+  --barra: rgb(255 249 251 / 0.88);
+
+  --rosa-claro: #fbd3dd;
+  --rosa: #ec7b96;
+  --destaque-texto: #c93d68;
+  --sobre-destaque: #ffffff;
+
+  --texto: #4d2f3b;
+  --texto-suave: #8d6c78;
+
+  --gradiente-hero: linear-gradient(135deg, #ff7aa2 0%, #ff8e9e 45%, #ffb184 100%);
+  --gradiente-botao: linear-gradient(135deg, #d93a72 0%, #ec5b73 100%);
+  --gradiente-titulo: linear-gradient(90deg, #d0336b 0%, #ee6a45 100%);
+  --brilho:
+    radial-gradient(60% 40% at 0% 0%, rgb(255 160 190 / 0.35), transparent),
+    radial-gradient(50% 35% at 100% 8%, rgb(255 200 150 / 0.3), transparent);
+
+  --sombra: 0 2px 12px rgb(214 80 120 / 0.1);
+  --sombra-botao: 0 4px 14px rgb(217 58 114 / 0.35);
 
   --fonte-titulo: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
   --fonte-corpo: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
 
-  --raio: 20px;
+  --raio: 22px;
   --altura-tabs: 64px;
 
   color-scheme: light;
+}
+
+:root[data-tema='escuro'] {
+  --fundo: #17121a;
+  --superficie: #231a29;
+  --superficie-2: #2e2336;
+  --elevado: #3a2d44;
+  --campo: #2a2032;
+  --borda: #3b2d45;
+  --barra: rgb(23 18 26 / 0.88);
+
+  --rosa-claro: #5b2d44;
+  --rosa: #f08aa6;
+  --destaque-texto: #ff9fba;
+  --sobre-destaque: #ffffff;
+
+  --texto: #f7eaf0;
+  --texto-suave: #bda6b3;
+
+  --gradiente-hero: linear-gradient(135deg, #c2336f 0%, #8a3fa8 100%);
+  --gradiente-botao: linear-gradient(135deg, #d6407a 0%, #a23fb5 100%);
+  --gradiente-titulo: linear-gradient(90deg, #ff8fb1 0%, #c9a0ff 100%);
+  --brilho:
+    radial-gradient(60% 40% at 0% 0%, rgb(190 50 110 / 0.3), transparent),
+    radial-gradient(50% 35% at 100% 8%, rgb(110 60 190 / 0.28), transparent);
+
+  --sombra: 0 2px 14px rgb(0 0 0 / 0.35);
+  --sombra-botao: 0 4px 16px rgb(162 63 181 / 0.35);
+
+  color-scheme: dark;
 }
 
 * {
@@ -27,8 +77,12 @@ body,
   margin: 0;
 }
 
+html {
+  background: var(--fundo);
+}
+
 body {
-  background: var(--creme);
+  background: var(--fundo);
   color: var(--texto);
   font-family: var(--fonte-corpo);
   font-size: 16px;
@@ -46,4 +100,77 @@ h3 {
   font-weight: 400;
   font-style: italic;
   margin: 0;
+}
+
+/* Animações: só se a pessoa não tiver pedido "reduzir movimento" */
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bater {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.25);
+  }
+  28% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.18);
+  }
+  70% {
+    transform: scale(1);
+  }
+}
+
+@keyframes flutuar {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--giro, 0deg));
+  }
+  50% {
+    transform: translateY(-10px) rotate(calc(var(--giro, 0deg) + 6deg));
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cair {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

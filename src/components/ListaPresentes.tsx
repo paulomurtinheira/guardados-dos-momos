@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { confetti } from '../lib/confetti'
 import { linkSeguro, nomeDoSite, type Presente } from '../lib/presentes'
 
 interface ListaPresentesProps {
@@ -73,7 +74,10 @@ export function ListaPresentes({
                       type="button"
                       className="chip"
                       disabled={aTrabalhar === p.id}
-                      onClick={() => fazer(p.id, () => aoMarcarRecebido(p, !p.recebido))}
+                      onClick={(e) => {
+                        if (!p.recebido) confetti({ x: e.clientX, y: e.clientY })
+                        void fazer(p.id, () => aoMarcarRecebido(p, !p.recebido))
+                      }}
                     >
                       {p.recebido ? 'Afinal ainda não' : 'Recebi 🎉'}
                     </button>

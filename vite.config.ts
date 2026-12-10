@@ -38,8 +38,8 @@ export default defineConfig({
         lang: 'pt-PT',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#FFF8F3',
-        background_color: '#FFF8F3',
+        theme_color: '#fff9fb',
+        background_color: '#fff9fb',
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },

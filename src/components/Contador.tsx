@@ -22,7 +22,12 @@ export function Contador({ marcos, hoje, subtitulo, aoEditar }: ContadorProps) {
       <p className="pagina-subtitulo">{subtitulo}</p>
 
       <div className="hero">
-        <span className="hero-rotulo">Juntos há</span>
+        <span className="hero-rotulo">
+          <span className="coracao-bate" aria-hidden="true">
+            💗
+          </span>{' '}
+          Juntos há
+        </span>
         <span className="hero-numero">{diasNamoro}</span>
         <span className="hero-unidade">{plural(diasNamoro, 'dia', 'dias')}</span>
         <span className="hero-detalhe">{descreverDuracao(decompor(marcos.namoro, hoje))}</span>

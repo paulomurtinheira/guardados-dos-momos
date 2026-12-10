@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useState, type FormEvent } from 'react'
 import { useListas } from '../hooks/useListas'
+import { confetti } from '../lib/confetti'
 import { MAX_ITEM, MAX_TITULO_LISTA, progresso, type Lista } from '../lib/listas'
 
 interface ListasProps {
@@ -121,7 +122,10 @@ export function Listas({ cliente, aoVoltar }: ListasProps) {
                 type="button"
                 className="item-texto"
                 aria-pressed={i.feito}
-                onClick={() => void correr(() => acoes.alternarItem(i))}
+                onClick={(e) => {
+                  if (!i.feito) confetti({ x: e.clientX, y: e.clientY })
+                  void correr(() => acoes.alternarItem(i))
+                }}
               >
                 <span className="item-caixa" aria-hidden="true">
                   {i.feito ? '✓' : ''}

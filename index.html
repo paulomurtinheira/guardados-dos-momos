@@ -9,7 +9,17 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#FFF8F3" />
+    <meta name="theme-color" content="#fff9fb" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Põe o tema antes de a app aparecer, para não piscar claro quando se quer escuro
+      try {
+        var p = localStorage.getItem('guardados-tema')
+        var escuro = p === 'escuro' || (p !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro'
+        if (escuro) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#17121a')
+      } catch (e) {}
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Momos" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
