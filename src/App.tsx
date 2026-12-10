@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useState } from 'react'
 import './App.css'
 import { Casca } from './components/Casca'
-import { Entrar } from './components/Entrar'
 import { LigarCasal } from './components/LigarCasal'
 import { Pagina } from './components/Pagina'
 import { TabBar, type SeparadorId } from './components/TabBar'
@@ -28,7 +27,7 @@ function App() {
 }
 
 function ComSupabase({ cliente }: { cliente: SupabaseClient }) {
-  const { aCarregar, sessao } = useSessao(cliente)
+  const [{ aCarregar, sessao, erro }, tentarOutraVez] = useSessao(cliente)
 
   if (aCarregar) {
     return (
@@ -40,17 +39,19 @@ function ComSupabase({ cliente }: { cliente: SupabaseClient }) {
   if (!sessao) {
     return (
       <Casca>
-        <Entrar cliente={cliente} />
+        <p className="mensagem-ecra">{erro ?? 'Algo correu mal. Tenta outra vez.'}</p>
+        <button type="button" className="botao" onClick={tentarOutraVez}>
+          Tentar outra vez
+        </button>
       </Casca>
     )
   }
-  // key: ao trocar de conta, o estado do casal recomeça do zero
-  return <ComSessao key={sessao.user.id} cliente={cliente} email={sessao.user.email ?? ''} />
+  // key: se a sessão mudar (ex.: dados do site apagados), o estado do casal recomeça do zero
+  return <ComSessao key={sessao.user.id} cliente={cliente} />
 }
 
-function ComSessao({ cliente, email }: { cliente: SupabaseClient; email: string }) {
+function ComSessao({ cliente }: { cliente: SupabaseClient }) {
   const [estado, acoes] = useCasal(cliente)
-  const sair = () => void cliente.auth.signOut()
 
   if (estado.tipo === 'a-carregar') {
     return (
@@ -66,33 +67,27 @@ function ComSessao({ cliente, email }: { cliente: SupabaseClient; email: string 
         <button type="button" className="botao" onClick={() => void acoes.recarregar()}>
           Tentar outra vez
         </button>
-        <button type="button" className="botao-texto" onClick={sair}>
-          Sair da conta
-        </button>
       </Casca>
     )
   }
   if (estado.tipo === 'sem-casal') {
     return (
       <Casca>
-        <LigarCasal acoes={acoes} aoSair={sair} />
+        <LigarCasal acoes={acoes} />
       </Casca>
     )
   }
-  return (
-    <Principal casal={estado.casal} membros={estado.membros} acoes={acoes} email={email} aoSair={sair} />
-  )
+  return <Principal casal={estado.casal} membros={estado.membros} eu={estado.eu} acoes={acoes} />
 }
 
 interface PrincipalProps {
   casal: Casal
   membros: Membro[]
+  eu: string | null
   acoes: AcoesCasal
-  email: string
-  aoSair: () => void
 }
 
-function Principal({ casal, membros, acoes, email, aoSair }: PrincipalProps) {
+function Principal({ casal, membros, eu, acoes }: PrincipalProps) {
   const [ativo, setAtivo] = useState<SeparadorId>('inicio')
 
   return (
@@ -125,7 +120,7 @@ function Principal({ casal, membros, acoes, email, aoSair }: PrincipalProps) {
             mensagemVazia="As listas de desejos de cada um. Em breve."
           />
         )}
-        {ativo === 'mais' && <Mais email={email} membros={membros} aoSair={aoSair} />}
+        {ativo === 'mais' && <Mais casal={casal} membros={membros} eu={eu} />}
       </main>
       <TabBar ativo={ativo} aoEscolher={setAtivo} />
     </div>

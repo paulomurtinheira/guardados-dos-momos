@@ -1,12 +1,14 @@
-import type { Membro } from '../lib/casal'
+import { CodigoCasal } from '../components/CodigoCasal'
+import type { Casal, Membro } from '../lib/casal'
 
 interface MaisProps {
-  email: string
+  casal: Casal
   membros: Membro[]
-  aoSair: () => void
+  /** Id da pessoa que está a usar este telemóvel. */
+  eu: string | null
 }
 
-export function Mais({ email, membros, aoSair }: MaisProps) {
+export function Mais({ casal, membros, eu }: MaisProps) {
   return (
     <section>
       <h1 className="pagina-titulo">Mais</h1>
@@ -20,12 +22,19 @@ export function Mais({ email, membros, aoSair }: MaisProps) {
       </div>
 
       <div className="cartao conta">
-        <span className="cartao-rotulo">Conta</span>
-        <span className="cartao-valor">{membros.map((m) => m.nome).join(' & ')}</span>
-        <span className="cartao-detalhe">{email}</span>
-        <button type="button" className="botao-texto" onClick={aoSair}>
-          Sair
-        </button>
+        <span className="cartao-rotulo">O vosso casal</span>
+        <span className="cartao-valor">
+          {membros.map((m) => (m.id === eu ? `${m.nome} (tu)` : m.nome)).join(' & ')}
+        </span>
+      </div>
+
+      <div className="cartao convite">
+        <span className="cartao-rotulo">🔑 Código do casal</span>
+        <span className="cartao-detalhe">
+          Guarda-o nas tuas notas. Se desinstalares a app, entras outra vez com este código e o teu
+          nome, e está tudo lá.
+        </span>
+        <CodigoCasal codigo={casal.codigoConvite} />
       </div>
     </section>
   )

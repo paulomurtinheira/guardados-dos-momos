@@ -13,7 +13,8 @@ export interface Casal {
 }
 
 export interface Membro {
-  userId: string
+  /** Id estável da pessoa (não muda ao reinstalar a app). */
+  id: string
   nome: string
 }
 

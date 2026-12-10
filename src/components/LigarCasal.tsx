@@ -1,40 +1,62 @@
 import { useState, type FormEvent } from 'react'
 import type { AcoesCasal } from '../hooks/useCasal'
+import { CodigoCasal } from './CodigoCasal'
 
 type Modo = 'criar' | 'entrar'
 
-interface LigarCasalProps {
-  acoes: AcoesCasal
-  aoSair: () => void
-}
-
-export function LigarCasal({ acoes, aoSair }: LigarCasalProps) {
+/** Primeira vez neste telemóvel: o nome e criar o casal, ou entrar com o código do casal. */
+export function LigarCasal({ acoes }: { acoes: AcoesCasal }) {
   const [modo, setModo] = useState<Modo>('criar')
   const [nome, setNome] = useState('')
   const [codigo, setCodigo] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [aEnviar, setAEnviar] = useState(false)
+  // Depois de criar o casal, mostrar o código antes de entrar na app
+  const [codigoNovo, setCodigoNovo] = useState<string | null>(null)
 
   async function submeter(evento: FormEvent) {
     evento.preventDefault()
     setErro(null)
     setAEnviar(true)
-    const resultado =
-      modo === 'criar' ? await acoes.criarCasal(nome) : await acoes.entrarCasal(codigo, nome)
+    if (modo === 'criar') {
+      const resultado = await acoes.criarCasal(nome)
+      if ('codigo' in resultado) setCodigoNovo(resultado.codigo)
+      else setErro(resultado.erro)
+    } else {
+      setErro(await acoes.entrarCasal(codigo, nome)) // null quando correu bem: o ecrã muda sozinho
+    }
     setAEnviar(false)
-    setErro(resultado) // null quando correu bem: o ecrã muda sozinho
+  }
+
+  if (codigoNovo) {
+    return (
+      <section>
+        <h1 className="pagina-titulo">Guarda este código</h1>
+        <p className="pagina-subtitulo">É a chave do vosso cantinho.</p>
+        <div className="cartao convite">
+          <CodigoCasal codigo={codigoNovo} />
+        </div>
+        <p className="aviso aviso-codigo">
+          Envia-o à outra pessoa e guarda-o também nas tuas notas. Se um dia desinstalares a app,
+          é com este código e o teu nome ({nome.trim()}) que recuperas tudo.
+        </p>
+        <button type="button" className="botao" onClick={() => void acoes.recarregar()}>
+          Já guardei, continuar
+        </button>
+      </section>
+    )
   }
 
   return (
     <section>
-      <h1 className="pagina-titulo">Quase lá</h1>
+      <h1 className="pagina-titulo">Bem-vindos</h1>
       <p className="pagina-subtitulo">
         {modo === 'criar'
-          ? 'Cria o vosso cantinho e convida a outra pessoa.'
+          ? 'Diz-nos como te chamas e cria o vosso cantinho.'
           : 'Entra no cantinho que a outra pessoa criou.'}
       </p>
 
-      <div className="alternar" role="tablist" aria-label="Como queres ligar?">
+      <div className="alternar" role="tablist" aria-label="Como queres começar?">
         <button
           type="button"
           role="tab"
@@ -67,19 +89,25 @@ export function LigarCasal({ acoes, aoSair }: LigarCasalProps) {
         </label>
 
         {modo === 'entrar' && (
-          <label className="campo">
-            <span>Código de convite</span>
-            <input
-              type="text"
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck={false}
-              required
-              placeholder="XXXXX-XXXXX"
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value)}
-            />
-          </label>
+          <>
+            <label className="campo">
+              <span>Código do casal</span>
+              <input
+                type="text"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                required
+                placeholder="XXXXX-XXXXX"
+                value={codigo}
+                onChange={(e) => setCodigo(e.target.value)}
+              />
+            </label>
+            <p className="aviso">
+              A recuperar o teu lugar (por exemplo, depois de reinstalar a app)? Escreve o mesmo
+              nome que usaste da primeira vez.
+            </p>
+          </>
         )}
 
         {erro && (
@@ -90,9 +118,6 @@ export function LigarCasal({ acoes, aoSair }: LigarCasalProps) {
 
         <button type="submit" className="botao" disabled={aEnviar}>
           {aEnviar ? 'Um momento…' : modo === 'criar' ? 'Criar o nosso casal' : 'Entrar no casal'}
-        </button>
-        <button type="button" className="botao-texto" onClick={aoSair}>
-          Sair da conta
         </button>
       </form>
     </section>

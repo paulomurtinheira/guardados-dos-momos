@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 // Corre supabase/schema.sql numa base Postgres local (PGlite) que imita os papéis
 // e a função auth.uid() do Supabase, e verifica as regras de acesso.
+// Cada "utilizador" é um telemóvel (um utilizador anónimo do Supabase).
 
 const SCHEMA = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
 
@@ -11,6 +12,7 @@ const PAULO = '00000000-0000-0000-0000-000000000001'
 const ELA = '00000000-0000-0000-0000-000000000002'
 const INTRUSO = '00000000-0000-0000-0000-000000000003'
 const OUTRO = '00000000-0000-0000-0000-000000000004'
+const PAULO_NOVO = '00000000-0000-0000-0000-000000000005' // o telemóvel do Paulo depois de reinstalar
 
 const SIMULACAO_SUPABASE = `
   create schema auth;
@@ -25,12 +27,12 @@ const SIMULACAO_SUPABASE = `
   -- o Supabase dá tudo por defeito; o esquema tem de retirar o que não é preciso
   alter default privileges in schema public grant all on tables to anon, authenticated;
   insert into auth.users (id) values
-    ('${PAULO}'), ('${ELA}'), ('${INTRUSO}'), ('${OUTRO}');
+    ('${PAULO}'), ('${ELA}'), ('${INTRUSO}'), ('${OUTRO}'), ('${PAULO_NOVO}');
 `
 
 let db: PGlite
 
-/** Executa SQL como a pessoa com este id (ou como anónimo, com null). */
+/** Executa SQL como o telemóvel com este id (ou como anónimo sem sessão, com null). */
 async function como<T = Record<string, unknown>>(
   uid: string | null,
   sql: string,
@@ -77,6 +79,11 @@ describe('ligação do casal', () => {
     expect(membros).toEqual([{ nome: 'Paulo' }])
   })
 
+  it('o nome é guardado sem espaços nas pontas', async () => {
+    const [{ nome }] = await como<{ nome: string }>(PAULO, 'select nome from public.membros')
+    expect(nome).toBe('Paulo')
+  })
+
   it('quem já tem casal não pode criar outro nem entrar noutro', async () => {
     await expect(como(PAULO, `select public.criar_casal('Paulo')`)).rejects.toThrow(/ja_tem_casal/)
     await expect(como(PAULO, `select public.entrar_casal($1, 'Paulo')`, [codigo])).rejects.toThrow(
@@ -87,11 +94,13 @@ describe('ligação do casal', () => {
   it('quem não é do casal não vê nada', async () => {
     expect(await como(INTRUSO, 'select * from public.casais')).toEqual([])
     expect(await como(INTRUSO, 'select * from public.membros')).toEqual([])
+    expect(await como(INTRUSO, 'select * from public.aparelhos')).toEqual([])
   })
 
-  it('anónimos não vêem nada nem usam as funções', async () => {
+  it('sem sessão não se vê nada nem se usam as funções', async () => {
     await expect(como(null, 'select * from public.casais')).rejects.toThrow(/permission denied/)
     await expect(como(null, 'select * from public.membros')).rejects.toThrow(/permission denied/)
+    await expect(como(null, 'select * from public.aparelhos')).rejects.toThrow(/permission denied/)
     await expect(como(null, `select public.criar_casal('X')`)).rejects.toThrow(/permission denied/)
     await expect(como(null, `select public.entrar_casal($1, 'X')`, [codigo])).rejects.toThrow(
       /permission denied/,
@@ -102,15 +111,22 @@ describe('ligação do casal', () => {
     await expect(como(INTRUSO, `select public.entrar_casal('0000000000', 'Intruso')`)).rejects.toThrow(
       /codigo_invalido/,
     )
+    await expect(como(INTRUSO, `select public.entrar_casal('', 'Intruso')`)).rejects.toThrow(
+      /codigo_invalido/,
+    )
   })
 
-  it('não se pode inserir diretamente em membros nem em casais', async () => {
+  it('não se pode inserir diretamente em membros, aparelhos nem casais', async () => {
     const casalId = (await como<{ id: string }>(PAULO, 'select id from public.casais'))[0].id
     await expect(
-      como(INTRUSO, `insert into public.membros (user_id, casal_id, nome) values ($1, $2, 'X')`, [
+      como(INTRUSO, `insert into public.membros (casal_id, nome) values ($1, 'X')`, [casalId]),
+    ).rejects.toThrow(/permission denied/)
+    await expect(
+      como(
         INTRUSO,
-        casalId,
-      ]),
+        `insert into public.aparelhos (user_id, membro_id) select $1, id from public.membros`,
+        [INTRUSO],
+      ),
     ).rejects.toThrow(/permission denied/)
     await expect(
       como(INTRUSO, `insert into public.casais (codigo_convite) values ('ABCDEFGHIJ')`),
@@ -138,6 +154,45 @@ describe('ligação do casal', () => {
     await expect(como(OUTRO, `select public.criar_casal('   ')`)).rejects.toThrow(/check/)
     await expect(como(OUTRO, `select public.criar_casal($1)`, ['x'.repeat(41)])).rejects.toThrow(/check/)
   })
+
+  describe('depois de desinstalar a app', () => {
+    it('com o código e o mesmo nome, o telemóvel novo volta a ser a mesma pessoa', async () => {
+      const antes = await como<{ membro_id: string }>(PAULO, 'select membro_id from public.aparelhos')
+
+      // maiúsculas e espaços a mais não contam
+      await como(PAULO_NOVO, `select public.entrar_casal($1, '  paulo ')`, [codigo])
+
+      const depois = await como<{ membro_id: string }>(
+        PAULO_NOVO,
+        'select membro_id from public.aparelhos',
+      )
+      expect(depois).toEqual(antes)
+
+      // continua a haver só duas pessoas, e o telemóvel novo vê tudo
+      expect(await como(PAULO_NOVO, 'select nome from public.membros order by nome')).toEqual([
+        { nome: 'Ela' },
+        { nome: 'Paulo' },
+      ])
+      expect(await como(PAULO_NOVO, 'select 1 from public.casais')).toHaveLength(1)
+    })
+
+    it('o telemóvel antigo continua a funcionar (sem expulsar ninguém)', async () => {
+      expect(await como(PAULO, 'select 1 from public.casais')).toHaveLength(1)
+    })
+
+    it('com um nome que não é de ninguém, o casal cheio recusa', async () => {
+      await expect(
+        como(OUTRO, `select public.entrar_casal($1, 'Pauloo')`, [codigo]),
+      ).rejects.toThrow(/casal_cheio/)
+    })
+
+    it('cada telemóvel só vê os seus próprios registos de aparelho', async () => {
+      const doPaulo = await como<{ user_id: string }>(PAULO, 'select user_id from public.aparelhos')
+      expect(doPaulo).toEqual([{ user_id: PAULO }])
+      const dela = await como<{ user_id: string }>(ELA, 'select user_id from public.aparelhos')
+      expect(dela).toEqual([{ user_id: ELA }])
+    })
+  })
 })
 
 describe('dados do casal', () => {
@@ -158,13 +213,18 @@ describe('dados do casal', () => {
     expect(editadoPorEla).toHaveLength(1)
   })
 
+  it('o telemóvel novo do Paulo também edita as datas', async () => {
+    const editado = await como(PAULO_NOVO, `update public.casais set namoro = '2024-10-18' returning id`)
+    expect(editado).toHaveLength(1)
+  })
+
   it('o namoro não pode ser anterior ao dia em que se conheceram', async () => {
     await expect(
       como(PAULO, `update public.casais set namoro = '2024-01-01'`),
     ).rejects.toThrow(/casais_ordem_das_datas/)
   })
 
-  it('ninguém muda o código de convite', async () => {
+  it('ninguém muda o código do casal', async () => {
     await expect(
       como(PAULO, `update public.casais set codigo_convite = 'AAAAAAAAAA'`),
     ).rejects.toThrow(/permission denied/)
@@ -176,18 +236,40 @@ describe('dados do casal', () => {
   })
 
   it('cada pessoa só edita o seu próprio nome', async () => {
-    expect(await como(PAULO, `update public.membros set nome = 'Paulo M.' where user_id = $1 returning nome`, [PAULO])).toHaveLength(1)
-    expect(await como(PAULO, `update public.membros set nome = 'Hackeado' where user_id = $1 returning nome`, [ELA])).toEqual([])
+    const euPaulo = (await como<{ membro_id: string }>(PAULO, 'select membro_id from public.aparelhos'))[0]
+      .membro_id
+    const euEla = (await como<{ membro_id: string }>(ELA, 'select membro_id from public.aparelhos'))[0]
+      .membro_id
+
+    expect(
+      await como(PAULO, `update public.membros set nome = 'Paulo M.' where id = $1 returning nome`, [euPaulo]),
+    ).toHaveLength(1)
+    expect(
+      await como(PAULO, `update public.membros set nome = 'Hackeado' where id = $1 returning nome`, [euEla]),
+    ).toEqual([])
+  })
+
+  it('dois membros do mesmo casal não podem ter o mesmo nome', async () => {
+    await expect(
+      como(ELA, `update public.membros set nome = ' PAULO m. ' where nome = 'Ela'`),
+    ).rejects.toThrow(/membros_nome_unico/)
   })
 
   it('ninguém muda a que casal pertence', async () => {
     await expect(
-      como(PAULO, `update public.membros set casal_id = gen_random_uuid() where user_id = $1`, [PAULO]),
+      como(PAULO, `update public.membros set casal_id = gen_random_uuid()`),
     ).rejects.toThrow(/permission denied/)
   })
 
-  it('ninguém apaga casais nem membros', async () => {
+  it('ninguém muda a que pessoa pertence um telemóvel', async () => {
+    await expect(
+      como(PAULO, `update public.aparelhos set membro_id = gen_random_uuid()`),
+    ).rejects.toThrow(/permission denied/)
+  })
+
+  it('ninguém apaga casais, membros nem aparelhos', async () => {
     await expect(como(PAULO, 'delete from public.casais')).rejects.toThrow(/permission denied/)
     await expect(como(PAULO, 'delete from public.membros')).rejects.toThrow(/permission denied/)
+    await expect(como(PAULO, 'delete from public.aparelhos')).rejects.toThrow(/permission denied/)
   })
 })

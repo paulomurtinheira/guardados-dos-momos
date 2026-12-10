@@ -266,6 +266,17 @@
   user-select: all;
 }
 
+.acoes-codigo {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.aviso-codigo {
+  margin: 20px 0;
+  text-align: center;
+}
+
 .conta {
   margin-top: 16px;
 }
