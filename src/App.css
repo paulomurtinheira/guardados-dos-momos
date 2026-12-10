@@ -183,6 +183,7 @@
 }
 
 .botao {
+  width: 100%;
   min-height: 48px;
   border: 0;
   border-radius: 999px;
