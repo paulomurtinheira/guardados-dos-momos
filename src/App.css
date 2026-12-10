@@ -519,3 +519,53 @@ button.tier[aria-pressed='true'] {
   font-size: 0.85rem;
   cursor: pointer;
 }
+/* Presentes */
+.nota-segredo {
+  margin: 0 0 16px;
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.lista-presentes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.presente {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--creme-escuro);
+  border-radius: var(--raio);
+}
+
+.presente-recebido {
+  opacity: 0.7;
+}
+
+.presente-link {
+  align-self: flex-start;
+  color: var(--rosa-escuro);
+  font-size: 0.9rem;
+}
+
+.presente-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chip-ativo {
+  background: var(--rosa-claro);
+}

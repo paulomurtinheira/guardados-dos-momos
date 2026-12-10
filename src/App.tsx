@@ -11,6 +11,7 @@ import type { Casal, Membro } from './lib/casal'
 import { supabase } from './lib/supabase'
 import { Dates } from './pages/Dates'
 import { Inicio } from './pages/Inicio'
+import { Presentes } from './pages/Presentes'
 import { Mais } from './pages/Mais'
 
 function App() {
@@ -115,14 +116,7 @@ function Principal({ cliente, casal, membros, eu, acoes }: PrincipalProps) {
           />
         )}
         {ativo === 'dates' && <Dates cliente={cliente} casalId={casal.id} membros={membros} eu={eu} />}
-        {ativo === 'presentes' && (
-          <Pagina
-            titulo="Presentes"
-            subtitulo="O que gostávamos de receber"
-            icone="🎁"
-            mensagemVazia="As listas de desejos de cada um. Em breve."
-          />
-        )}
+        {ativo === 'presentes' && <Presentes cliente={cliente} membros={membros} eu={eu} />}
         {ativo === 'mais' && <Mais casal={casal} membros={membros} eu={eu} />}
       </main>
       <TabBar ativo={ativo} aoEscolher={setAtivo} />

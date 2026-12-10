@@ -1,5 +1,5 @@
 -- Guardados dos Momos — Etapa 3: casal sem contas (nome + código do casal);
--- Etapa 4: dates, tiers e fotos (no fim deste ficheiro).
+-- Etapa 4: dates, tiers e fotos; Etapa 5: presentes (no fim deste ficheiro).
 -- Colar no Supabase: SQL Editor → New query → Run. Pode correr-se mais de uma vez.
 --
 -- Não há email nem palavra-passe. Cada telemóvel entra sozinho como utilizador anónimo
@@ -323,3 +323,87 @@ drop policy if exists dates_fotos_apagar on storage.objects;
 create policy dates_fotos_apagar on storage.objects
   for delete to authenticated
   using (bucket_id = 'dates' and (storage.foldername(name))[1] = public.meu_casal_id()::text);
+-- ============================================================================
+-- Etapa 5: presentes
+--
+--   presentes          a lista de desejos de cada pessoa (o casal inteiro vê as duas)
+--   presente_reservas  "vou oferecer": só quem reservou vê a sua reserva. Quem é dono do
+--                      presente nunca vê nada (nem que existe uma reserva), e não pode
+--                      reservar os seus próprios presentes
+-- ============================================================================
+
+create table if not exists public.presentes (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  dono_id uuid not null default public.meu_membro_id() references public.membros (id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 80),
+  link text check (link is null or (char_length(link) <= 500 and link ~* '^https?://')),
+  nota text check (nota is null or char_length(nota) <= 500),
+  -- quando o dono recebeu o presente
+  recebido_em timestamptz,
+  criado_em timestamptz not null default now()
+);
+
+create index if not exists presentes_casal_idx on public.presentes (casal_id, dono_id);
+
+create table if not exists public.presente_reservas (
+  presente_id uuid primary key references public.presentes (id) on delete cascade,
+  reservado_por uuid not null default public.meu_membro_id() references public.membros (id) on delete cascade,
+  criado_em timestamptz not null default now()
+);
+
+alter table public.presentes enable row level security;
+alter table public.presente_reservas enable row level security;
+
+revoke all on public.presentes from anon, authenticated;
+revoke all on public.presente_reservas from anon, authenticated;
+
+-- casal_id e dono_id vêm sempre do próprio telemóvel (valores por defeito)
+grant select, delete on public.presentes to authenticated;
+grant insert (titulo, link, nota) on public.presentes to authenticated;
+grant update (titulo, link, nota, recebido_em) on public.presentes to authenticated;
+grant select, delete on public.presente_reservas to authenticated;
+grant insert (presente_id) on public.presente_reservas to authenticated;
+
+drop policy if exists presentes_ver on public.presentes;
+create policy presentes_ver on public.presentes
+  for select to authenticated
+  using (casal_id = public.meu_casal_id());
+
+drop policy if exists presentes_criar on public.presentes;
+create policy presentes_criar on public.presentes
+  for insert to authenticated
+  with check (casal_id = public.meu_casal_id() and dono_id = public.meu_membro_id());
+
+drop policy if exists presentes_editar on public.presentes;
+create policy presentes_editar on public.presentes
+  for update to authenticated
+  using (dono_id = public.meu_membro_id())
+  with check (dono_id = public.meu_membro_id() and casal_id = public.meu_casal_id());
+
+drop policy if exists presentes_apagar on public.presentes;
+create policy presentes_apagar on public.presentes
+  for delete to authenticated
+  using (dono_id = public.meu_membro_id());
+
+drop policy if exists reservas_ver_a_minha on public.presente_reservas;
+create policy reservas_ver_a_minha on public.presente_reservas
+  for select to authenticated
+  using (reservado_por = public.meu_membro_id());
+
+-- Só se reserva um presente do casal que não é meu (o subselect só vê presentes do meu casal)
+drop policy if exists reservas_criar on public.presente_reservas;
+create policy reservas_criar on public.presente_reservas
+  for insert to authenticated
+  with check (
+    reservado_por = public.meu_membro_id()
+    and exists (
+      select 1 from public.presentes p
+      where p.id = presente_id and p.dono_id <> public.meu_membro_id()
+    )
+  );
+
+drop policy if exists reservas_apagar_a_minha on public.presente_reservas;
+create policy reservas_apagar_a_minha on public.presente_reservas
+  for delete to authenticated
+  using (reservado_por = public.meu_membro_id());

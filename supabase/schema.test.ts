@@ -494,3 +494,169 @@ describe('fotos dos dates', () => {
     expect(await como(PAULO, 'delete from storage.objects returning name')).toHaveLength(1)
   })
 })
+describe('presentes', () => {
+  let euPaulo = ''
+  let euEla = ''
+  let dePaulo = '' // presente do Paulo
+  let daEla = '' // presente da Ela
+
+  beforeAll(async () => {
+    euPaulo = (await como<{ membro_id: string }>(PAULO, 'select membro_id from public.aparelhos'))[0].membro_id
+    euEla = (await como<{ membro_id: string }>(ELA, 'select membro_id from public.aparelhos'))[0].membro_id
+    if ((await como(OUTRO, 'select 1 from public.aparelhos')).length === 0) {
+      await como(OUTRO, `select public.criar_casal('Outra')`)
+    }
+  })
+
+  it('cada um cria os seus; o dono e o casal preenchem-se sozinhos', async () => {
+    const [p] = await como<{ id: string; dono_id: string }>(
+      PAULO,
+      `insert into public.presentes (titulo, link) values ('Livro', 'https://exemplo.pt/livro') returning id, dono_id`,
+    )
+    dePaulo = p.id
+    expect(p.dono_id).toBe(euPaulo)
+    const [e] = await como<{ id: string; dono_id: string }>(
+      ELA,
+      `insert into public.presentes (titulo) values ('Perfume') returning id, dono_id`,
+    )
+    daEla = e.id
+    expect(e.dono_id).toBe(euEla)
+  })
+
+  it('os dois vêem as duas listas; outros casais e quem não tem casal não', async () => {
+    expect(await como(PAULO, 'select 1 from public.presentes')).toHaveLength(2)
+    expect(await como(ELA, 'select 1 from public.presentes')).toHaveLength(2)
+    expect(await como(OUTRO, 'select 1 from public.presentes')).toEqual([])
+    expect(await como(INTRUSO, 'select 1 from public.presentes')).toEqual([])
+    await expect(como(null, 'select 1 from public.presentes')).rejects.toThrow(/permission denied/)
+  })
+
+  it('ninguém escolhe o dono nem o casal', async () => {
+    await expect(
+      como(PAULO, `insert into public.presentes (dono_id, titulo) values ($1, 'x')`, [euEla]),
+    ).rejects.toThrow(/permission denied/)
+    await expect(
+      como(PAULO, `update public.presentes set dono_id = $1`, [euEla]),
+    ).rejects.toThrow(/permission denied/)
+  })
+
+  it('só o dono edita e apaga', async () => {
+    expect(
+      await como(PAULO, `update public.presentes set titulo = 'Livro novo' where id = $1 returning id`, [dePaulo]),
+    ).toHaveLength(1)
+    expect(
+      await como(PAULO, `update public.presentes set titulo = 'Roubado' where id = $1 returning id`, [daEla]),
+    ).toEqual([])
+    expect(await como(PAULO, `delete from public.presentes where id = $1 returning id`, [daEla])).toEqual([])
+    expect(await como(OUTRO, `update public.presentes set titulo = 'x' returning id`)).toEqual([])
+    expect(await como(OUTRO, `delete from public.presentes returning id`)).toEqual([])
+  })
+
+  it('o dono marca como recebido', async () => {
+    const [r] = await como<{ recebido_em: string | null }>(
+      PAULO,
+      `update public.presentes set recebido_em = now() where id = $1 returning recebido_em`,
+      [dePaulo],
+    )
+    expect(r.recebido_em).not.toBeNull()
+    await como(PAULO, `update public.presentes set recebido_em = null where id = $1`, [dePaulo])
+  })
+
+  it('título vazio, comprido ou link que não é http(s) são recusados', async () => {
+    await expect(como(PAULO, `insert into public.presentes (titulo) values ('  ')`)).rejects.toThrow(/check/)
+    await expect(
+      como(PAULO, `insert into public.presentes (titulo) values ($1)`, ['x'.repeat(81)]),
+    ).rejects.toThrow(/check/)
+    await expect(
+      como(PAULO, `insert into public.presentes (titulo, link) values ('x', 'javascript:alert(1)')`),
+    ).rejects.toThrow(/check/)
+    await expect(
+      como(PAULO, `insert into public.presentes (titulo, link) values ('x', 'ftp://exemplo.pt')`),
+    ).rejects.toThrow(/check/)
+  })
+
+  it('quem não tem casal não cria presentes', async () => {
+    await expect(como(INTRUSO, `insert into public.presentes (titulo) values ('x')`)).rejects.toThrow(
+      /null value|row-level security/,
+    )
+  })
+
+  describe('reservas secretas', () => {
+    it('a Ela reserva o presente do Paulo', async () => {
+      const [r] = await como<{ reservado_por: string }>(
+        ELA,
+        `insert into public.presente_reservas (presente_id) values ($1) returning reservado_por`,
+        [dePaulo],
+      )
+      expect(r.reservado_por).toBe(euEla)
+    })
+
+    it('o Paulo, dono do presente, não vê reserva nenhuma', async () => {
+      expect(await como(PAULO, 'select * from public.presente_reservas')).toEqual([])
+      expect(await como(PAULO, `select 1 from public.presente_reservas where presente_id = $1`, [dePaulo])).toEqual([])
+    })
+
+    it('a Ela vê a sua reserva', async () => {
+      expect(await como(ELA, 'select presente_id from public.presente_reservas')).toEqual([
+        { presente_id: dePaulo },
+      ])
+    })
+
+    it('o Paulo não consegue sequer sondar: reservar o seu presente é recusado, sem revelar nada', async () => {
+      await expect(
+        como(PAULO, `insert into public.presente_reservas (presente_id) values ($1)`, [dePaulo]),
+      ).rejects.toThrow(/row-level security/)
+      await expect(
+        como(PAULO, `insert into public.presente_reservas (presente_id) values ($1) on conflict do nothing`, [dePaulo]),
+      ).rejects.toThrow(/row-level security/)
+    })
+
+    it('o Paulo não apaga a reserva da Ela', async () => {
+      expect(await como(PAULO, 'delete from public.presente_reservas returning presente_id')).toEqual([])
+      expect(await como(ELA, 'select 1 from public.presente_reservas')).toHaveLength(1)
+    })
+
+    it('ninguém escolhe quem reserva', async () => {
+      await expect(
+        como(ELA, `insert into public.presente_reservas (presente_id, reservado_por) values ($1, $2)`, [daEla, euPaulo]),
+      ).rejects.toThrow(/permission denied/)
+    })
+
+    it('ninguém reserva os seus próprios presentes', async () => {
+      await expect(
+        como(ELA, `insert into public.presente_reservas (presente_id) values ($1)`, [daEla]),
+      ).rejects.toThrow(/row-level security/)
+    })
+
+    it('outros casais não reservam nem vêem', async () => {
+      await expect(
+        como(OUTRO, `insert into public.presente_reservas (presente_id) values ($1)`, [dePaulo]),
+      ).rejects.toThrow(/row-level security/)
+      await expect(
+        como(INTRUSO, `insert into public.presente_reservas (presente_id) values ($1)`, [dePaulo]),
+      ).rejects.toThrow(/row-level security/)
+      expect(await como(OUTRO, 'select 1 from public.presente_reservas')).toEqual([])
+      expect(await como(INTRUSO, 'select 1 from public.presente_reservas')).toEqual([])
+      await expect(como(null, 'select 1 from public.presente_reservas')).rejects.toThrow(/permission denied/)
+    })
+
+    it('editar o presente não revela nem apaga a reserva', async () => {
+      await como(PAULO, `update public.presentes set nota = 'azul, por favor' where id = $1`, [dePaulo])
+      expect(await como(ELA, 'select 1 from public.presente_reservas')).toHaveLength(1)
+    })
+
+    it('a Ela tira a reserva', async () => {
+      expect(
+        await como(ELA, `delete from public.presente_reservas where presente_id = $1 returning presente_id`, [dePaulo]),
+      ).toHaveLength(1)
+      expect(await como(ELA, 'select 1 from public.presente_reservas')).toEqual([])
+    })
+
+    it('apagar o presente apaga a reserva', async () => {
+      await como(ELA, `insert into public.presente_reservas (presente_id) values ($1)`, [dePaulo])
+      await como(PAULO, `delete from public.presentes where id = $1`, [dePaulo])
+      const restam = await db.query('select 1 from public.presente_reservas')
+      expect(restam.rows).toEqual([])
+    })
+  })
+})
