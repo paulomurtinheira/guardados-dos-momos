@@ -34,15 +34,40 @@ O código do casal é a chave de tudo: quem o tiver (e souber o nome de uma das 
 
 As regras de acesso são testadas localmente (PGlite) em `supabase/schema.test.ts`, com `npm test`.
 
+## Avisos no telemóvel (Etapa 8)
+
+Os avisos (recado novo, dates marcados para o dia, mesversário e novidades) são enviados por uma Edge Function do Supabase, `avisar` (código em `supabase/functions/avisar`).
+
+- A base de dados chama-a (extensões pg_net e pg_cron) quando se guarda um recado, memória, date, presente ou nota, e todos os dias às 8:30 UTC. A função é pública (sem JWT) mas só recebe um tipo e um id, lê tudo da base de dados e nunca repete um aviso.
+- Precisa do segredo `VAPID_PRIVATE_KEY` (Supabase → Edge Functions → Secrets). A chave pública está em `.env` (`VITE_VAPID_PUBLIC_KEY`). Para gerar um par novo: Node, `crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' })`. Se mudares a chave, quem já ligou os avisos tem de os desligar e ligar outra vez.
+- Para publicar uma alteração à função: `node scripts/juntar-funcao.mjs` junta tudo num ficheiro; colar em Edge Functions → avisar → Code → Deploy updates (e confirmar a janela). Deixar "Verify JWT" desligado.
+- A lógica (quem recebe o quê) está em `logica.ts`, com testes em `logica.test.ts`.
+- Ver erros: Edge Functions → avisar → Logs.
+
+Sem internet a app abre e mostra a última cópia dos dados (texto; as fotos precisam de ligação). Para guardar coisas novas é preciso internet.
+
+O plano gratuito do Supabase pausa projetos sem atividade durante cerca de 7 dias. A tarefa diária dos avisos faz um pedido à API todos os dias, o que ajuda; se a app deixar de ser usada durante muito tempo, convém abrir o painel do Supabase e confirmar que o projeto não está em pausa.
+
+## Instalar e testar nos iPhones
+
+1. No iPhone, abrir https://paulomurtinheira.github.io/guardados-dos-momos/ no **Safari** (não no Chrome).
+2. Partilhar → "Adicionar ao ecrã principal". Abrir a app pelo ícone.
+3. Primeira pessoa: "Criar casal", escolher o nome, **guardar o código** nas notas do telemóvel.
+4. Segunda pessoa: "Tenho um código", escrever o código e o nome dela.
+5. Em Mais → Avisos, cada uma toca em "Ligar avisos" e aceita o pedido. Só funciona com a app aberta pelo ícone do ecrã principal (iOS 16.4 ou mais recente).
+6. Testar: um recado de cada lado (deve chegar uma notificação), um date marcado para hoje (aviso de manhã), uma lista riscada, uma nota e uma memória com foto.
+7. Modo avião: abrir a app e confirmar que mostra o que já estava guardado, com a faixa "Sem internet".
+8. Recuperar: apagar a app, instalar outra vez e entrar com o código e o mesmo nome; deve estar tudo lá.
+
 ## Etapas
 
-0. Decisões e arranque (concluída: projeto vazio a compilar)
-1. Esqueleto da PWA e instalação nos iPhones (feito e publicado em https://paulomurtinheira.github.io/guardados-dos-momos/; falta instalar nos dois iPhones)
-2. Início e contador de tempo juntos (feito, dados só no telemóvel; barra com 5 separadores)
-3. Ligação do casal sem contas (Supabase): nome + código do casal, recuperável ao reinstalar a app
+0. Decisões e arranque
+1. Esqueleto da PWA, instalável nos iPhones
+2. Início e contador de tempo juntos
+3. Ligação do casal sem contas: nome + código do casal, recuperável ao reinstalar a app
 4. Dates (próximos, tier list, todos com foto)
 5. Presentes (listas de desejos com reservas secretas)
-6. Livro de memórias mensal e fotos
-7. Notas e listas partilhadas
-8. Notificações e modo offline
-9. Acabamentos e testes nos dois iPhones
+6. Livro de memórias mensal com fotos
+7. Recados, listas e notas partilhadas
+8. Avisos no telemóvel e modo sem internet
+9. Acabamentos; falta testar nos dois iPhones (ver acima)
