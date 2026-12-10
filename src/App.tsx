@@ -9,6 +9,7 @@ import { useCasal, type AcoesCasal } from './hooks/useCasal'
 import { useSessao } from './hooks/useSessao'
 import type { Casal, Membro } from './lib/casal'
 import { supabase } from './lib/supabase'
+import { Dates } from './pages/Dates'
 import { Inicio } from './pages/Inicio'
 import { Mais } from './pages/Mais'
 
@@ -77,17 +78,26 @@ function ComSessao({ cliente }: { cliente: SupabaseClient }) {
       </Casca>
     )
   }
-  return <Principal casal={estado.casal} membros={estado.membros} eu={estado.eu} acoes={acoes} />
+  return (
+    <Principal
+      cliente={cliente}
+      casal={estado.casal}
+      membros={estado.membros}
+      eu={estado.eu}
+      acoes={acoes}
+    />
+  )
 }
 
 interface PrincipalProps {
+  cliente: SupabaseClient
   casal: Casal
   membros: Membro[]
   eu: string | null
   acoes: AcoesCasal
 }
 
-function Principal({ casal, membros, eu, acoes }: PrincipalProps) {
+function Principal({ cliente, casal, membros, eu, acoes }: PrincipalProps) {
   const [ativo, setAtivo] = useState<SeparadorId>('inicio')
 
   return (
@@ -104,14 +114,7 @@ function Principal({ casal, membros, eu, acoes }: PrincipalProps) {
             mensagemVazia="O livro dos nossos meses vai viver aqui. Em breve."
           />
         )}
-        {ativo === 'dates' && (
-          <Pagina
-            titulo="Dates"
-            subtitulo="Próximos, tier list e todos os que já fizemos"
-            icone="🍽️"
-            mensagemVazia="Ainda não há dates. Em breve."
-          />
-        )}
+        {ativo === 'dates' && <Dates cliente={cliente} casalId={casal.id} membros={membros} eu={eu} />}
         {ativo === 'presentes' && (
           <Pagina
             titulo="Presentes"

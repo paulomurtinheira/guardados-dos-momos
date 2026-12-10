@@ -1,4 +1,5 @@
--- Guardados dos Momos — Etapa 3: casal sem contas (nome + código do casal).
+-- Guardados dos Momos — Etapa 3: casal sem contas (nome + código do casal);
+-- Etapa 4: dates, tiers e fotos (no fim deste ficheiro).
 -- Colar no Supabase: SQL Editor → New query → Run. Pode correr-se mais de uma vez.
 --
 -- Não há email nem palavra-passe. Cada telemóvel entra sozinho como utilizador anónimo
@@ -201,3 +202,124 @@ revoke all on function public.criar_casal(text) from public, anon;
 revoke all on function public.entrar_casal(text, text) from public, anon;
 grant execute on function public.criar_casal(text) to authenticated;
 grant execute on function public.entrar_casal(text, text) to authenticated;
+
+-- ============================================================================
+-- Etapa 4: dates, tiers e fotos
+--
+--   dates       ideias, dates marcados e dates feitos do casal (uma foto opcional)
+--   date_tiers  a tier (S a D) que cada pessoa dá a cada date. Cada um só mexe na sua
+--   Fotos       bucket privado "dates", ficheiros em <id do casal>/<nome>.jpg
+-- ============================================================================
+
+create table if not exists public.dates (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 80),
+  local text check (local is null or char_length(local) <= 120),
+  nota text check (nota is null or char_length(nota) <= 1000),
+  estado text not null default 'ideia' check (estado in ('ideia', 'marcado', 'feito')),
+  -- dia marcado (estado "marcado") ou dia em que foi (estado "feito")
+  quando date,
+  -- caminho da foto no bucket "dates"
+  foto text check (foto is null or char_length(foto) <= 200),
+  criado_por uuid default public.meu_membro_id() references public.membros (id) on delete set null,
+  criado_em timestamptz not null default now(),
+  constraint dates_estado_precisa_de_dia check (estado = 'ideia' or quando is not null)
+);
+
+create index if not exists dates_casal_estado_idx on public.dates (casal_id, estado);
+
+create table if not exists public.date_tiers (
+  date_id uuid not null references public.dates (id) on delete cascade,
+  membro_id uuid not null references public.membros (id) on delete cascade,
+  tier text not null check (tier in ('S', 'A', 'B', 'C', 'D')),
+  primary key (date_id, membro_id)
+);
+
+alter table public.dates enable row level security;
+alter table public.date_tiers enable row level security;
+
+revoke all on public.dates from anon, authenticated;
+revoke all on public.date_tiers from anon, authenticated;
+
+-- casal_id e criado_por vêm sempre do próprio telemóvel (valores por defeito): ninguém os escolhe
+grant select, delete on public.dates to authenticated;
+grant insert (titulo, local, nota, estado, quando, foto) on public.dates to authenticated;
+grant update (titulo, local, nota, estado, quando, foto) on public.dates to authenticated;
+grant select, delete on public.date_tiers to authenticated;
+grant insert (date_id, membro_id, tier) on public.date_tiers to authenticated;
+grant update (tier) on public.date_tiers to authenticated;
+
+drop policy if exists dates_ver on public.dates;
+create policy dates_ver on public.dates
+  for select to authenticated
+  using (casal_id = public.meu_casal_id());
+
+drop policy if exists dates_criar on public.dates;
+create policy dates_criar on public.dates
+  for insert to authenticated
+  with check (casal_id = public.meu_casal_id());
+
+drop policy if exists dates_editar on public.dates;
+create policy dates_editar on public.dates
+  for update to authenticated
+  using (casal_id = public.meu_casal_id())
+  with check (casal_id = public.meu_casal_id());
+
+drop policy if exists dates_apagar on public.dates;
+create policy dates_apagar on public.dates
+  for delete to authenticated
+  using (casal_id = public.meu_casal_id());
+
+-- Os subselects abaixo correm com as regras de quem pergunta: só se vêem dates do próprio casal
+drop policy if exists date_tiers_ver on public.date_tiers;
+create policy date_tiers_ver on public.date_tiers
+  for select to authenticated
+  using (exists (select 1 from public.dates d where d.id = date_id));
+
+drop policy if exists date_tiers_criar on public.date_tiers;
+create policy date_tiers_criar on public.date_tiers
+  for insert to authenticated
+  with check (
+    membro_id = public.meu_membro_id()
+    and exists (select 1 from public.dates d where d.id = date_id)
+  );
+
+drop policy if exists date_tiers_editar on public.date_tiers;
+create policy date_tiers_editar on public.date_tiers
+  for update to authenticated
+  using (membro_id = public.meu_membro_id())
+  with check (membro_id = public.meu_membro_id());
+
+drop policy if exists date_tiers_apagar on public.date_tiers;
+create policy date_tiers_apagar on public.date_tiers
+  for delete to authenticated
+  using (membro_id = public.meu_membro_id());
+
+-- Fotos: bucket privado, só JPEG até 1,5 MB (a app reduz as fotos antes de as enviar).
+-- Cada casal só acede à pasta com o seu id.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('dates', 'dates', false, 1572864, array['image/jpeg'])
+on conflict (id) do update
+  set public = false, file_size_limit = 1572864, allowed_mime_types = array['image/jpeg'];
+
+drop policy if exists dates_fotos_ver on storage.objects;
+create policy dates_fotos_ver on storage.objects
+  for select to authenticated
+  using (bucket_id = 'dates' and (storage.foldername(name))[1] = public.meu_casal_id()::text);
+
+drop policy if exists dates_fotos_criar on storage.objects;
+create policy dates_fotos_criar on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'dates' and (storage.foldername(name))[1] = public.meu_casal_id()::text);
+
+drop policy if exists dates_fotos_editar on storage.objects;
+create policy dates_fotos_editar on storage.objects
+  for update to authenticated
+  using (bucket_id = 'dates' and (storage.foldername(name))[1] = public.meu_casal_id()::text)
+  with check (bucket_id = 'dates' and (storage.foldername(name))[1] = public.meu_casal_id()::text);
+
+drop policy if exists dates_fotos_apagar on storage.objects;
+create policy dates_fotos_apagar on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'dates' and (storage.foldername(name))[1] = public.meu_casal_id()::text);
