@@ -581,7 +581,11 @@ button.tier[aria-pressed='true'] {
   font-size: 1.3rem;
   font-style: italic;
   font-weight: normal;
-  text-transform: capitalize;
+}
+
+/* Só a primeira letra ("Dezembro de 2026"); "capitalize" poria também o "de" em maiúscula */
+.capitulo-titulo::first-letter {
+  text-transform: uppercase;
 }
 
 .fotos-memoria {
