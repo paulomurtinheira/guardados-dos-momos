@@ -1346,3 +1346,170 @@ describe('perfil e aparelhos', () => {
     ).rejects.toThrow()
   })
 })
+
+describe('etapa 11: mais coisas a dois', () => {
+  // PAULO e PC_DA_ELA são o casal; OUTRO é de outro casal; INTRUSO não tem casal
+  describe('contagens e desejos (os dois mexem em tudo)', () => {
+    it('os dois criam, vêem e editam; outros casais não', async () => {
+      await como(PAULO, `insert into public.contagens (titulo, dia, emoji) values ('Viagem', current_date + 30, '✈️')`)
+      expect(await como(PC_DA_ELA, 'select titulo from public.contagens')).toEqual([{ titulo: 'Viagem' }])
+      await como(PC_DA_ELA, `update public.contagens set titulo = 'Viagem a Paris'`)
+      expect(await como(PAULO, 'select titulo from public.contagens')).toEqual([{ titulo: 'Viagem a Paris' }])
+      expect(await como(OUTRO, 'select 1 from public.contagens')).toEqual([])
+      expect(await como(INTRUSO, 'select 1 from public.contagens')).toEqual([])
+      await expect(como(PAULO, `insert into public.contagens (titulo, dia) values ('  ', current_date)`)).rejects.toThrow()
+    })
+
+    it('ninguém escolhe o casal de uma contagem', async () => {
+      await expect(
+        como(PAULO, `insert into public.contagens (casal_id, titulo, dia) values (gen_random_uuid(), 'X', current_date)`),
+      ).rejects.toThrow(/permission denied/)
+    })
+
+    it('desejos: criar, marcar como feito, categorias limitadas', async () => {
+      await como(PAULO, `insert into public.desejos (titulo, categoria) values ('Ver a aurora boreal', 'viagem')`)
+      await como(PC_DA_ELA, `update public.desejos set feito_em = current_date`)
+      const [d] = await como<{ feito_em: string | null }>(PAULO, 'select feito_em from public.desejos')
+      expect(d.feito_em).not.toBeNull()
+      await expect(
+        como(PAULO, `insert into public.desejos (titulo, categoria) values ('X', 'invalida')`),
+      ).rejects.toThrow()
+      expect(await como(OUTRO, 'select 1 from public.desejos')).toEqual([])
+    })
+  })
+
+  describe('humor', () => {
+    it('cada um define o seu, um por dia; o par vê', async () => {
+      await como(PAULO, `select public.definir_humor(current_date, '😍', 'Dia ótimo')`)
+      await como(PAULO, `select public.definir_humor(current_date, '😴', null)`) // muda, não duplica
+      await como(PC_DA_ELA, `select public.definir_humor(current_date, '🥰', 'Contigo')`)
+      const todos = await como<{ emoji: string }>(PC_DA_ELA, 'select emoji from public.humores order by emoji')
+      expect(todos.map((h) => h.emoji).sort()).toEqual(['😴', '🥰'].sort())
+      expect(await como(OUTRO, 'select 1 from public.humores')).toEqual([])
+    })
+
+    it('só aceita hoje (com um dia de folga) e não se escreve direto na tabela', async () => {
+      await expect(como(PAULO, `select public.definir_humor(current_date - 5, '😍')`)).rejects.toThrow(/dia_invalido/)
+      await expect(como(PAULO, `select public.definir_humor(current_date, '')`)).rejects.toThrow()
+      await expect(
+        como(PAULO, `insert into public.humores (dia, emoji) values (current_date, 'x')`),
+      ).rejects.toThrow(/permission denied/)
+      await expect(como(INTRUSO, `select public.definir_humor(current_date, '😍')`)).rejects.toThrow(/sem_sessao/)
+    })
+  })
+
+  describe('pergunta do dia', () => {
+    it('a resposta do par só aparece depois de responder', async () => {
+      await como(PAULO, `insert into public.respostas (dia, pergunta, texto) values (current_date, 'P?', 'A minha')`)
+      // a Ela ainda não respondeu: não vê a do Paulo
+      expect(await como(PC_DA_ELA, 'select 1 from public.respostas')).toEqual([])
+      // o Paulo vê a sua
+      expect(await como(PAULO, 'select texto from public.respostas')).toEqual([{ texto: 'A minha' }])
+      await como(PC_DA_ELA, `insert into public.respostas (dia, pergunta, texto) values (current_date, 'P?', 'A dela')`)
+      expect((await como(PC_DA_ELA, 'select 1 from public.respostas')).length).toBe(2)
+      expect((await como(PAULO, 'select 1 from public.respostas')).length).toBe(2)
+    })
+
+    it('uma resposta por dia; ninguém responde por outro nem em dias distantes', async () => {
+      await expect(
+        como(PAULO, `insert into public.respostas (dia, pergunta, texto) values (current_date, 'P?', 'outra')`),
+      ).rejects.toThrow()
+      await expect(
+        como(PAULO, `insert into public.respostas (dia, pergunta, texto) values (current_date - 10, 'P?', 'antiga')`),
+      ).rejects.toThrow()
+      await expect(
+        como(PAULO, `insert into public.respostas (membro_id, dia, pergunta, texto) values (gen_random_uuid(), current_date + 1, 'P?', 'x')`),
+      ).rejects.toThrow(/permission denied/)
+    })
+
+    it('cada um edita e apaga só a sua', async () => {
+      await como(PAULO, `update public.respostas set texto = 'Mudei' where texto = 'A minha'`)
+      await como(PC_DA_ELA, `update public.respostas set texto = 'Hack' where texto = 'Mudei'`)
+      expect(await como(PAULO, `select texto from public.respostas where texto in ('Mudei', 'Hack')`)).toEqual([{ texto: 'Mudei' }])
+      await como(PC_DA_ELA, `delete from public.respostas where texto = 'Mudei'`)
+      expect(await como(PAULO, `select 1 from public.respostas where texto = 'Mudei'`)).toHaveLength(1)
+    })
+  })
+
+  describe('cartas para o futuro', () => {
+    it('o par não vê a carta antes do dia; quem a escreveu vê sempre', async () => {
+      await como(PAULO, `insert into public.cartas (titulo, texto, abre_em) values ('Para o futuro', 'Amo-te', current_date + 10)`)
+      expect(await como(PAULO, 'select titulo from public.cartas')).toEqual([{ titulo: 'Para o futuro' }])
+      expect(await como(PC_DA_ELA, 'select 1 from public.cartas')).toEqual([])
+      expect(await como(OUTRO, 'select 1 from public.cartas')).toEqual([])
+    })
+
+    it('no dia em que abre, o par vê e marca como lida; o autor não', async () => {
+      await como(PAULO, `insert into public.cartas (titulo, texto, abre_em) values ('Hoje', 'Olá', current_date)`)
+      const [c] = await como<{ id: string }>(PC_DA_ELA, `select id from public.cartas where titulo = 'Hoje'`)
+      await como(PC_DA_ELA, `update public.cartas set lida_em = now() where id = $1`, [c.id])
+      expect((await como(PAULO, `select lida_em from public.cartas where titulo = 'Hoje'`))[0]).not.toEqual({ lida_em: null })
+      // o autor não marca a sua como lida (a regra ignora a alteração sem erro)
+      await como(PAULO, `update public.cartas set lida_em = null where titulo = 'Hoje'`)
+      expect((await como(PC_DA_ELA, `select lida_em from public.cartas where titulo = 'Hoje'`))[0].lida_em).not.toBeNull()
+    })
+
+    it('não se escreve uma carta no passado nem em nome do par; só o autor apaga', async () => {
+      await expect(
+        como(PAULO, `insert into public.cartas (titulo, texto, abre_em) values ('Velha', 'x', current_date - 30)`),
+      ).rejects.toThrow()
+      await expect(
+        como(PAULO, `insert into public.cartas (de_id, titulo, texto, abre_em) values (gen_random_uuid(), 'X', 'x', current_date)`),
+      ).rejects.toThrow(/permission denied/)
+      await como(PC_DA_ELA, `delete from public.cartas where titulo = 'Hoje'`)
+      expect(await como(PAULO, `select 1 from public.cartas where titulo = 'Hoje'`)).toHaveLength(1)
+      await como(PAULO, `delete from public.cartas where titulo = 'Hoje'`)
+      expect(await como(PAULO, `select 1 from public.cartas where titulo = 'Hoje'`)).toEqual([])
+    })
+  })
+
+  describe('álbum', () => {
+    it('as fotos têm de estar na pasta do casal; os dois vêem; outros não', async () => {
+      const [{ id }] = await como<{ id: string }>(PAULO, 'select id from public.casais')
+      await como(PAULO, `insert into public.album_fotos (caminho, legenda, sitio, dia) values ($1, 'Praia', 'Cascais', current_date)`, [`${id}/abc.jpg`])
+      await expect(
+        como(PAULO, `insert into public.album_fotos (caminho, dia) values ('outro/abc.jpg', current_date)`),
+      ).rejects.toThrow()
+      expect(await como(PC_DA_ELA, 'select sitio from public.album_fotos')).toEqual([{ sitio: 'Cascais' }])
+      expect(await como(OUTRO, 'select 1 from public.album_fotos')).toEqual([])
+      await como(PC_DA_ELA, `update public.album_fotos set legenda = 'Sol'`)
+      await como(PAULO, 'delete from public.album_fotos')
+      expect(await como(PAULO, 'select 1 from public.album_fotos')).toEqual([])
+    })
+  })
+
+  describe('cofre de segredos', () => {
+    it('só o dono vê um segredo sem data de revelação', async () => {
+      await como(PAULO, `insert into public.segredos (titulo, texto) values ('Surpresa', 'Bilhetes para Paris')`)
+      expect(await como(PAULO, 'select titulo from public.segredos')).toEqual([{ titulo: 'Surpresa' }])
+      expect(await como(PC_DA_ELA, 'select 1 from public.segredos')).toEqual([])
+    })
+
+    it('o par vê a partir do dia de revelação, mas nunca edita nem apaga', async () => {
+      await como(PAULO, `insert into public.segredos (titulo, revela_em) values ('Futuro', current_date + 5)`)
+      await como(PAULO, `insert into public.segredos (titulo, revela_em) values ('Hoje', current_date)`)
+      expect(await como(PC_DA_ELA, 'select titulo from public.segredos')).toEqual([{ titulo: 'Hoje' }])
+      await como(PC_DA_ELA, `update public.segredos set titulo = 'Hack'`)
+      await como(PC_DA_ELA, 'delete from public.segredos')
+      expect(await como(PAULO, 'select 1 from public.segredos')).toHaveLength(3)
+      expect(await como(PAULO, `select 1 from public.segredos where titulo = 'Hack'`)).toEqual([])
+    })
+
+    it('ninguém cria segredos em nome do par', async () => {
+      await expect(
+        como(PC_DA_ELA, `insert into public.segredos (dono_id, titulo) values (gen_random_uuid(), 'X')`),
+      ).rejects.toThrow(/permission denied/)
+    })
+  })
+
+  it('quem não tem casal não escreve em nada disto', async () => {
+    for (const sql of [
+      `insert into public.contagens (titulo, dia) values ('X', current_date)`,
+      `insert into public.desejos (titulo) values ('X')`,
+      `insert into public.cartas (titulo, texto, abre_em) values ('X', 'x', current_date)`,
+      `insert into public.segredos (titulo) values ('X')`,
+    ]) {
+      await expect(como(INTRUSO, sql)).rejects.toThrow()
+    }
+  })
+})

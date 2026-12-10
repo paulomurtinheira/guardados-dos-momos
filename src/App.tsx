@@ -13,6 +13,7 @@ import { Dates } from './pages/Dates'
 import { Inicio } from './pages/Inicio'
 import { Memorias } from './pages/Memorias'
 import { Presentes } from './pages/Presentes'
+import type { EcraMais } from './lib/navegacao'
 import { Mais } from './pages/Mais'
 
 function App() {
@@ -101,6 +102,8 @@ interface PrincipalProps {
 
 function Principal({ cliente, casal, membros, eu, acoes }: PrincipalProps) {
   const [ativo, setAtivo] = useState<SeparadorId>('inicio')
+  // O ecrã de "Mais" para onde o Início quer ir; tocar no separador volta ao menu
+  const [maisEcra, setMaisEcra] = useState<EcraMais>('menu')
   const online = useOnline()
 
   return (
@@ -119,14 +122,32 @@ function Principal({ cliente, casal, membros, eu, acoes }: PrincipalProps) {
             membros={membros}
             eu={eu}
             guardarDatas={acoes.guardarDatas}
+            aoAbrirMais={(ecra) => {
+              setMaisEcra(ecra)
+              setAtivo('mais')
+            }}
           />
         )}
         {ativo === 'memorias' && <Memorias cliente={cliente} casalId={casal.id} />}
         {ativo === 'dates' && <Dates cliente={cliente} casalId={casal.id} membros={membros} eu={eu} />}
         {ativo === 'presentes' && <Presentes cliente={cliente} membros={membros} eu={eu} />}
-        {ativo === 'mais' && <Mais cliente={cliente} casal={casal} membros={membros} eu={eu} guardarPerfil={acoes.guardarPerfil} />}
+        {ativo === 'mais' && <Mais
+            key={maisEcra}
+            cliente={cliente}
+            casal={casal}
+            membros={membros}
+            eu={eu}
+            guardarPerfil={acoes.guardarPerfil}
+            ecraInicial={maisEcra}
+          />}
       </main>
-      <TabBar ativo={ativo} aoEscolher={setAtivo} />
+      <TabBar
+        ativo={ativo}
+        aoEscolher={(id) => {
+          setMaisEcra('menu')
+          setAtivo(id)
+        }}
+      />
     </div>
   )
 }

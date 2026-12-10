@@ -902,3 +902,283 @@ revoke all on function public.remover_aparelho(uuid) from public, anon;
 grant execute on function public.registar_aparelho(text) to authenticated;
 grant execute on function public.meus_aparelhos() to authenticated;
 grant execute on function public.remover_aparelho(uuid) to authenticated;
+
+-- ============================================================================
+-- Etapa 11: mais coisas a dois
+--
+--   contagens      contagem decrescente para uma data (viagem, concerto, "a próxima vez que nos vemos")
+--   humores        o humor de cada um em cada dia (um emoji e uma nota curta)
+--   respostas      a resposta de cada um à pergunta do dia; só se vê a do par depois de responder
+--   cartas         cartas para o futuro: o par só as vê a partir do dia em que abrem
+--   desejos        lista de desejos a dois (viagens, restaurantes...), que se marcam como feitos
+--   album_fotos    fotos soltas, com legenda e sítio (usam o bucket "memorias")
+--   segredos       planos de surpresas: só o dono vê, ou o par a partir do dia em que se revelam
+-- ============================================================================
+
+create table if not exists public.contagens (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 60),
+  dia date not null,
+  emoji text check (emoji is null or char_length(emoji) between 1 and 12),
+  criado_por uuid default public.meu_membro_id() references public.membros (id) on delete set null,
+  criado_em timestamptz not null default now()
+);
+create index if not exists contagens_casal_idx on public.contagens (casal_id, dia);
+
+create table if not exists public.humores (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  membro_id uuid not null default public.meu_membro_id() references public.membros (id) on delete cascade,
+  dia date not null,
+  emoji text not null check (char_length(emoji) between 1 and 12),
+  nota text check (nota is null or char_length(nota) <= 80),
+  atualizado_em timestamptz not null default now(),
+  unique (membro_id, dia)
+);
+create index if not exists humores_casal_idx on public.humores (casal_id, dia desc);
+
+create table if not exists public.respostas (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  membro_id uuid not null default public.meu_membro_id() references public.membros (id) on delete cascade,
+  dia date not null,
+  pergunta text not null check (char_length(btrim(pergunta)) between 1 and 200),
+  texto text not null check (char_length(btrim(texto)) between 1 and 500),
+  criado_em timestamptz not null default now(),
+  unique (membro_id, dia)
+);
+create index if not exists respostas_casal_idx on public.respostas (casal_id, dia desc);
+
+create table if not exists public.cartas (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  de_id uuid not null default public.meu_membro_id() references public.membros (id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 80),
+  texto text not null check (char_length(btrim(texto)) between 1 and 5000),
+  abre_em date not null,
+  lida_em timestamptz,
+  criado_em timestamptz not null default now()
+);
+create index if not exists cartas_casal_idx on public.cartas (casal_id, abre_em);
+
+create table if not exists public.desejos (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 80),
+  categoria text not null default 'outro' check (categoria in ('viagem', 'comida', 'experiencia', 'outro')),
+  feito_em date,
+  criado_por uuid default public.meu_membro_id() references public.membros (id) on delete set null,
+  criado_em timestamptz not null default now()
+);
+create index if not exists desejos_casal_idx on public.desejos (casal_id, criado_em desc);
+
+create table if not exists public.album_fotos (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  caminho text not null check (char_length(caminho) <= 200 and caminho like casal_id::text || '/%'),
+  legenda text check (legenda is null or char_length(legenda) <= 100),
+  sitio text check (sitio is null or char_length(sitio) <= 60),
+  dia date not null,
+  criado_por uuid default public.meu_membro_id() references public.membros (id) on delete set null,
+  criado_em timestamptz not null default now()
+);
+create index if not exists album_casal_idx on public.album_fotos (casal_id, dia desc);
+
+create table if not exists public.segredos (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  dono_id uuid not null default public.meu_membro_id() references public.membros (id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 80),
+  texto text check (texto is null or char_length(texto) <= 3000),
+  revela_em date,
+  criado_em timestamptz not null default now()
+);
+create index if not exists segredos_casal_idx on public.segredos (casal_id, criado_em desc);
+
+alter table public.contagens enable row level security;
+alter table public.humores enable row level security;
+alter table public.respostas enable row level security;
+alter table public.cartas enable row level security;
+alter table public.desejos enable row level security;
+alter table public.album_fotos enable row level security;
+alter table public.segredos enable row level security;
+
+revoke all on public.contagens from anon, authenticated;
+revoke all on public.humores from anon, authenticated;
+revoke all on public.respostas from anon, authenticated;
+revoke all on public.cartas from anon, authenticated;
+revoke all on public.desejos from anon, authenticated;
+revoke all on public.album_fotos from anon, authenticated;
+revoke all on public.segredos from anon, authenticated;
+
+-- casal_id e quem escreve vêm sempre do próprio telemóvel (valores por defeito)
+grant select, delete on public.contagens to authenticated;
+grant insert (titulo, dia, emoji) on public.contagens to authenticated;
+grant update (titulo, dia, emoji) on public.contagens to authenticated;
+
+grant select on public.humores to authenticated; -- escreve-se com definir_humor()
+
+grant select, delete on public.respostas to authenticated;
+grant insert (dia, pergunta, texto) on public.respostas to authenticated;
+grant update (texto) on public.respostas to authenticated;
+
+grant select, delete on public.cartas to authenticated;
+grant insert (titulo, texto, abre_em) on public.cartas to authenticated;
+grant update (lida_em) on public.cartas to authenticated;
+
+grant select, delete on public.desejos to authenticated;
+grant insert (titulo, categoria) on public.desejos to authenticated;
+grant update (titulo, categoria, feito_em) on public.desejos to authenticated;
+
+grant select, delete on public.album_fotos to authenticated;
+grant insert (caminho, legenda, sitio, dia) on public.album_fotos to authenticated;
+grant update (legenda, sitio, dia) on public.album_fotos to authenticated;
+
+grant select, delete on public.segredos to authenticated;
+grant insert (titulo, texto, revela_em) on public.segredos to authenticated;
+grant update (titulo, texto, revela_em) on public.segredos to authenticated;
+
+-- Já respondi à pergunta deste dia? (security definer: a regra de leitura das respostas usa-a)
+create or replace function public.ja_respondi(p_dia date)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.respostas where membro_id = public.meu_membro_id() and dia = p_dia
+  )
+$$;
+revoke all on function public.ja_respondi(date) from public, anon;
+grant execute on function public.ja_respondi(date) to authenticated;
+
+-- Contagens e desejos: os dois do casal mexem em tudo
+drop policy if exists contagens_ver on public.contagens;
+create policy contagens_ver on public.contagens for select to authenticated
+  using (casal_id = public.meu_casal_id());
+drop policy if exists contagens_criar on public.contagens;
+create policy contagens_criar on public.contagens for insert to authenticated
+  with check (casal_id = public.meu_casal_id());
+drop policy if exists contagens_editar on public.contagens;
+create policy contagens_editar on public.contagens for update to authenticated
+  using (casal_id = public.meu_casal_id()) with check (casal_id = public.meu_casal_id());
+drop policy if exists contagens_apagar on public.contagens;
+create policy contagens_apagar on public.contagens for delete to authenticated
+  using (casal_id = public.meu_casal_id());
+
+drop policy if exists desejos_ver on public.desejos;
+create policy desejos_ver on public.desejos for select to authenticated
+  using (casal_id = public.meu_casal_id());
+drop policy if exists desejos_criar on public.desejos;
+create policy desejos_criar on public.desejos for insert to authenticated
+  with check (casal_id = public.meu_casal_id());
+drop policy if exists desejos_editar on public.desejos;
+create policy desejos_editar on public.desejos for update to authenticated
+  using (casal_id = public.meu_casal_id()) with check (casal_id = public.meu_casal_id());
+drop policy if exists desejos_apagar on public.desejos;
+create policy desejos_apagar on public.desejos for delete to authenticated
+  using (casal_id = public.meu_casal_id());
+
+drop policy if exists album_ver on public.album_fotos;
+create policy album_ver on public.album_fotos for select to authenticated
+  using (casal_id = public.meu_casal_id());
+drop policy if exists album_criar on public.album_fotos;
+create policy album_criar on public.album_fotos for insert to authenticated
+  with check (casal_id = public.meu_casal_id());
+drop policy if exists album_editar on public.album_fotos;
+create policy album_editar on public.album_fotos for update to authenticated
+  using (casal_id = public.meu_casal_id()) with check (casal_id = public.meu_casal_id());
+drop policy if exists album_apagar on public.album_fotos;
+create policy album_apagar on public.album_fotos for delete to authenticated
+  using (casal_id = public.meu_casal_id());
+
+-- Humores: veem-se os dos dois; só se escrevem com definir_humor (um por pessoa e por dia)
+drop policy if exists humores_ver on public.humores;
+create policy humores_ver on public.humores for select to authenticated
+  using (casal_id = public.meu_casal_id());
+
+create or replace function public.definir_humor(p_dia date, p_emoji text, p_nota text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if public.meu_membro_id() is null then
+    raise exception 'sem_sessao';
+  end if;
+  -- só o dia de hoje (com um dia de folga por causa dos fusos horários)
+  if p_dia is null or p_dia < current_date - 1 or p_dia > current_date + 1 then
+    raise exception 'dia_invalido';
+  end if;
+  insert into public.humores (casal_id, membro_id, dia, emoji, nota)
+  values (public.meu_casal_id(), public.meu_membro_id(), p_dia, p_emoji, nullif(btrim(p_nota), ''))
+  on conflict (membro_id, dia)
+  do update set emoji = excluded.emoji, nota = excluded.nota, atualizado_em = now();
+end;
+$$;
+revoke all on function public.definir_humor(date, text, text) from public, anon;
+grant execute on function public.definir_humor(date, text, text) to authenticated;
+
+-- Respostas: vê-se a do par só depois de responder ao mesmo dia
+drop policy if exists respostas_ver on public.respostas;
+create policy respostas_ver on public.respostas for select to authenticated
+  using (
+    casal_id = public.meu_casal_id()
+    and (membro_id = public.meu_membro_id() or public.ja_respondi(dia))
+  );
+drop policy if exists respostas_criar on public.respostas;
+create policy respostas_criar on public.respostas for insert to authenticated
+  with check (
+    casal_id = public.meu_casal_id()
+    and membro_id = public.meu_membro_id()
+    and dia between current_date - 1 and current_date + 1
+  );
+drop policy if exists respostas_editar on public.respostas;
+create policy respostas_editar on public.respostas for update to authenticated
+  using (membro_id = public.meu_membro_id()) with check (membro_id = public.meu_membro_id());
+drop policy if exists respostas_apagar on public.respostas;
+create policy respostas_apagar on public.respostas for delete to authenticated
+  using (membro_id = public.meu_membro_id());
+
+-- Cartas: quem escreve vê sempre as suas; o par só as vê no dia em que abrem (e depois)
+drop policy if exists cartas_ver on public.cartas;
+create policy cartas_ver on public.cartas for select to authenticated
+  using (
+    casal_id = public.meu_casal_id()
+    and (de_id = public.meu_membro_id() or abre_em <= current_date)
+  );
+drop policy if exists cartas_criar on public.cartas;
+create policy cartas_criar on public.cartas for insert to authenticated
+  with check (
+    casal_id = public.meu_casal_id()
+    and de_id = public.meu_membro_id()
+    and abre_em >= current_date - 1
+  );
+-- Só quem recebe a marca como lida, e só depois de abrir
+drop policy if exists cartas_marcar_lida on public.cartas;
+create policy cartas_marcar_lida on public.cartas for update to authenticated
+  using (casal_id = public.meu_casal_id() and de_id <> public.meu_membro_id() and abre_em <= current_date)
+  with check (casal_id = public.meu_casal_id() and de_id <> public.meu_membro_id());
+drop policy if exists cartas_apagar_a_minha on public.cartas;
+create policy cartas_apagar_a_minha on public.cartas for delete to authenticated
+  using (de_id = public.meu_membro_id());
+
+-- Segredos: o dono vê e mexe sempre; o par vê só depois do dia em que se revelam
+drop policy if exists segredos_ver on public.segredos;
+create policy segredos_ver on public.segredos for select to authenticated
+  using (
+    casal_id = public.meu_casal_id()
+    and (dono_id = public.meu_membro_id() or (revela_em is not null and revela_em <= current_date))
+  );
+drop policy if exists segredos_criar on public.segredos;
+create policy segredos_criar on public.segredos for insert to authenticated
+  with check (casal_id = public.meu_casal_id() and dono_id = public.meu_membro_id());
+drop policy if exists segredos_editar on public.segredos;
+create policy segredos_editar on public.segredos for update to authenticated
+  using (dono_id = public.meu_membro_id()) with check (dono_id = public.meu_membro_id());
+drop policy if exists segredos_apagar on public.segredos;
+create policy segredos_apagar on public.segredos for delete to authenticated
+  using (dono_id = public.meu_membro_id());

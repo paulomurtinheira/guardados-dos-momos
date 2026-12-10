@@ -4,9 +4,18 @@ import { CartaoAvisos } from '../components/CartaoAvisos'
 import { CartaoTema } from '../components/CartaoTema'
 import { CodigoCasal } from '../components/CodigoCasal'
 import type { Casal, Membro } from '../lib/casal'
+import type { EcraMais } from '../lib/navegacao'
+import { Album } from './Album'
+import { Balanco } from './Balanco'
+import { Cartas } from './Cartas'
+import { Cofre } from './Cofre'
+import { Contagens } from './Contagens'
+import { Desejos } from './Desejos'
+import { Humor } from './Humor'
 import { Listas } from './Listas'
 import { Notas } from './Notas'
 import { Perfil } from './Perfil'
+import { Pergunta } from './Pergunta'
 import { Recados } from './Recados'
 
 interface MaisProps {
@@ -16,24 +25,40 @@ interface MaisProps {
   /** Id da pessoa que está a usar este telemóvel. */
   eu: string | null
   guardarPerfil: (nome: string, avatar: string | null) => Promise<string | null>
+  /** O ecrã com que abre (o Início pode levar direto a um deles). */
+  ecraInicial?: EcraMais
 }
 
-type Ecra = 'menu' | 'recados' | 'listas' | 'notas' | 'perfil'
-
-const ENTRADAS: Array<[Exclude<Ecra, 'menu'>, string, string, string]> = [
+const ENTRADAS: Array<[Exclude<EcraMais, 'menu'>, string, string, string]> = [
   ['recados', '💌', 'Recados', 'Mensagens curtas um para o outro'],
+  ['pergunta', '💭', 'Pergunta do dia', 'Uma pergunta por dia, para os dois'],
+  ['humor', '🙂', 'Humor', 'Como estamos hoje'],
+  ['cartas', '✉️', 'Cartas', 'Cartas que só abrem numa data'],
+  ['contagens', '⏳', 'Contagens', 'Quantos dias faltam para o que importa'],
+  ['desejos', '🌠', 'Desejos', 'O que queremos viver a dois'],
+  ['album', '📷', 'Álbum', 'Fotos soltas, com o sítio onde foram'],
   ['listas', '📝', 'Listas', 'Compras, filmes, sítios a visitar'],
   ['notas', '🗒️', 'Notas', 'Ideias, planos e coisas para lembrar'],
+  ['cofre', '🔒', 'Cofre', 'Surpresas que só tu vês'],
+  ['balanco', '🏆', 'O nosso ano', 'Um resumo do que viveram'],
   ['perfil', '🪪', 'Perfil e aparelhos', 'O teu nome, o teu emoji e onde entraste'],
 ]
 
-export function Mais({ cliente, casal, membros, eu, guardarPerfil }: MaisProps) {
-  const [ecra, setEcra] = useState<Ecra>('menu')
+export function Mais({ cliente, casal, membros, eu, guardarPerfil, ecraInicial = 'menu' }: MaisProps) {
+  const [ecra, setEcra] = useState<EcraMais>(ecraInicial)
   const voltar = () => setEcra('menu')
 
   if (ecra === 'recados') return <Recados cliente={cliente} membros={membros} eu={eu} aoVoltar={voltar} />
   if (ecra === 'listas') return <Listas cliente={cliente} aoVoltar={voltar} />
   if (ecra === 'notas') return <Notas cliente={cliente} aoVoltar={voltar} />
+  if (ecra === 'contagens') return <Contagens cliente={cliente} aoVoltar={voltar} />
+  if (ecra === 'humor') return <Humor cliente={cliente} membros={membros} eu={eu} aoVoltar={voltar} />
+  if (ecra === 'pergunta') return <Pergunta cliente={cliente} membros={membros} eu={eu} aoVoltar={voltar} />
+  if (ecra === 'cartas') return <Cartas cliente={cliente} membros={membros} eu={eu} aoVoltar={voltar} />
+  if (ecra === 'desejos') return <Desejos cliente={cliente} aoVoltar={voltar} />
+  if (ecra === 'album') return <Album cliente={cliente} casalId={casal.id} aoVoltar={voltar} />
+  if (ecra === 'cofre') return <Cofre cliente={cliente} eu={eu} aoVoltar={voltar} />
+  if (ecra === 'balanco') return <Balanco cliente={cliente} casal={casal} eu={eu} aoVoltar={voltar} />
   if (ecra === 'perfil') {
     return <Perfil cliente={cliente} membros={membros} eu={eu} guardarPerfil={guardarPerfil} aoVoltar={voltar} />
   }

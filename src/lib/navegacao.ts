@@ -1,0 +1,15 @@
+/** Os ecrãs do menu "Mais" (o Início também leva a alguns). */
+export type EcraMais =
+  | 'menu'
+  | 'recados'
+  | 'listas'
+  | 'notas'
+  | 'contagens'
+  | 'humor'
+  | 'pergunta'
+  | 'cartas'
+  | 'desejos'
+  | 'album'
+  | 'cofre'
+  | 'balanco'
+  | 'perfil'

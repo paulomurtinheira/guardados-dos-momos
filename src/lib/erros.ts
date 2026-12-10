@@ -9,6 +9,7 @@ const REGRAS: Array<[trecho: string, mensagem: string]> = [
   ['ja_tem_casal', 'Este telemóvel já pertence a um casal.'],
   ['aparelhos_user_id_fkey', 'A ligação deste telemóvel expirou. Fecha a app e abre-a outra vez.'],
   ['sem_sessao', 'A ligação expirou. Fecha a app e abre-a outra vez.'],
+  ['dia_invalido', 'Esse dia não serve. Confirma a data do telemóvel.'],
   ['casais_ordem_das_datas', 'Só se pode começar a namorar depois de se conhecerem.'],
   ['membros_nome_unico', 'Já há alguém com esse nome neste casal.'],
   ['anonymous sign-ins are disabled', 'A app ainda não está pronta para entrar sem conta.'],
