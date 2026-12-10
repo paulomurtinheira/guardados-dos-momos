@@ -30,3 +30,15 @@ export function rotuloMeses(n: number): string {
   }
   return `${n} ${plural(n, 'mês', 'meses')}`
 }
+
+/** "9 dez., 14:32" a partir de um instante ISO (hora do telemóvel). */
+export function formatarMomento(iso: string): string {
+  const data = new Date(iso)
+  if (Number.isNaN(data.getTime())) return ''
+  return new Intl.DateTimeFormat('pt-PT', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(data)
+}

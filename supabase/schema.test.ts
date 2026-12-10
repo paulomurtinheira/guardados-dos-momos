@@ -817,3 +817,214 @@ describe('memórias', () => {
     })
   })
 })
+describe('recados', () => {
+  let euPaulo = ''
+  let recadoId = ''
+
+  beforeAll(async () => {
+    euPaulo = (await como<{ membro_id: string }>(PAULO, 'select membro_id from public.aparelhos'))[0].membro_id
+    if ((await como(OUTRO, 'select 1 from public.aparelhos')).length === 0) {
+      await como(OUTRO, `select public.criar_casal('Outra')`)
+    }
+  })
+
+  it('o Paulo deixa um recado; o autor preenche-se sozinho e ainda não foi lido', async () => {
+    const [r] = await como<{ id: string; de_id: string; lido_em: string | null }>(
+      PAULO,
+      `insert into public.recados (texto) values ('Bom dia, amor') returning id, de_id, lido_em`,
+    )
+    recadoId = r.id
+    expect(r.de_id).toBe(euPaulo)
+    expect(r.lido_em).toBeNull()
+  })
+
+  it('os dois vêem; outros casais e quem não tem casal não', async () => {
+    expect(await como(ELA, 'select 1 from public.recados')).toHaveLength(1)
+    expect(await como(OUTRO, 'select 1 from public.recados')).toEqual([])
+    expect(await como(INTRUSO, 'select 1 from public.recados')).toEqual([])
+    await expect(como(null, 'select 1 from public.recados')).rejects.toThrow(/permission denied/)
+  })
+
+  it('ninguém escreve em nome do outro nem escolhe o casal', async () => {
+    await expect(
+      como(PAULO, `insert into public.recados (de_id, texto) values (gen_random_uuid(), 'x')`),
+    ).rejects.toThrow(/permission denied/)
+    await expect(
+      como(PAULO, `update public.recados set de_id = gen_random_uuid()`),
+    ).rejects.toThrow(/permission denied/)
+  })
+
+  it('texto vazio ou comprido é recusado; quem não tem casal não escreve', async () => {
+    await expect(como(PAULO, `insert into public.recados (texto) values ('  ')`)).rejects.toThrow(/check/)
+    await expect(
+      como(PAULO, `insert into public.recados (texto) values ($1)`, ['x'.repeat(301)]),
+    ).rejects.toThrow(/check/)
+    await expect(como(INTRUSO, `insert into public.recados (texto) values ('x')`)).rejects.toThrow(
+      /null value|row-level security/,
+    )
+  })
+
+  it('quem escreveu não marca o seu recado como lido; quem recebeu marca', async () => {
+    expect(
+      await como(PAULO, `update public.recados set lido_em = now() where id = $1 returning id`, [recadoId]),
+    ).toEqual([])
+    const [r] = await como<{ lido_em: string | null }>(
+      ELA,
+      `update public.recados set lido_em = now() where id = $1 returning lido_em`,
+      [recadoId],
+    )
+    expect(r.lido_em).not.toBeNull()
+  })
+
+  it('quem recebeu não altera o texto', async () => {
+    await expect(
+      como(ELA, `update public.recados set texto = 'Outra coisa' where id = $1`, [recadoId]),
+    ).rejects.toThrow(/permission denied/)
+  })
+
+  it('outros casais não marcam como lido nem apagam', async () => {
+    expect(await como(OUTRO, `update public.recados set lido_em = null returning id`)).toEqual([])
+    expect(await como(OUTRO, `delete from public.recados returning id`)).toEqual([])
+  })
+
+  it('só se apaga o que se escreveu', async () => {
+    expect(await como(ELA, `delete from public.recados where id = $1 returning id`, [recadoId])).toEqual([])
+    expect(await como(PAULO, `delete from public.recados where id = $1 returning id`, [recadoId])).toHaveLength(1)
+  })
+})
+
+describe('listas', () => {
+  let listaId = ''
+  let itemId = ''
+
+  beforeAll(async () => {
+    if ((await como(OUTRO, 'select 1 from public.aparelhos')).length === 0) {
+      await como(OUTRO, `select public.criar_casal('Outra')`)
+    }
+  })
+
+  it('qualquer um cria uma lista e acrescenta itens; o casal preenche-se sozinho', async () => {
+    const [l] = await como<{ id: string }>(PAULO, `insert into public.listas (titulo) values ('Filmes') returning id`)
+    listaId = l.id
+    const [i] = await como<{ id: string; feito: boolean }>(
+      ELA,
+      `insert into public.lista_itens (lista_id, texto) values ($1, 'Amélie') returning id, feito`,
+      [listaId],
+    )
+    itemId = i.id
+    expect(i.feito).toBe(false)
+  })
+
+  it('os dois vêem; outros casais e quem não tem casal não', async () => {
+    expect(await como(PAULO, 'select 1 from public.lista_itens')).toHaveLength(1)
+    expect(await como(ELA, 'select 1 from public.listas')).toHaveLength(1)
+    expect(await como(OUTRO, 'select 1 from public.listas')).toEqual([])
+    expect(await como(OUTRO, 'select 1 from public.lista_itens')).toEqual([])
+    expect(await como(INTRUSO, 'select 1 from public.listas')).toEqual([])
+    await expect(como(null, 'select 1 from public.listas')).rejects.toThrow(/permission denied/)
+  })
+
+  it('os dois riscam e desriscam itens', async () => {
+    expect(
+      await como(PAULO, `update public.lista_itens set feito = true where id = $1 returning feito`, [itemId]),
+    ).toEqual([{ feito: true }])
+    expect(
+      await como(ELA, `update public.lista_itens set feito = false where id = $1 returning feito`, [itemId]),
+    ).toEqual([{ feito: false }])
+  })
+
+  it('outro casal não acrescenta itens a esta lista, nem edita ou apaga', async () => {
+    await expect(
+      como(OUTRO, `insert into public.lista_itens (lista_id, texto) values ($1, 'x')`, [listaId]),
+    ).rejects.toThrow(/row-level security/)
+    await expect(
+      como(INTRUSO, `insert into public.lista_itens (lista_id, texto) values ($1, 'x')`, [listaId]),
+    ).rejects.toThrow(/null value|row-level security/)
+    expect(await como(OUTRO, `update public.lista_itens set feito = true returning id`)).toEqual([])
+    expect(await como(OUTRO, `delete from public.lista_itens returning id`)).toEqual([])
+    expect(await como(OUTRO, `update public.listas set titulo = 'Hackeada' returning id`)).toEqual([])
+    expect(await como(OUTRO, `delete from public.listas returning id`)).toEqual([])
+  })
+
+  it('ninguém escolhe o casal nem muda o item de lista', async () => {
+    await expect(
+      como(PAULO, `insert into public.lista_itens (lista_id, casal_id, texto) values ($1, gen_random_uuid(), 'x')`, [listaId]),
+    ).rejects.toThrow(/permission denied/)
+    await expect(
+      como(PAULO, `update public.lista_itens set lista_id = gen_random_uuid()`),
+    ).rejects.toThrow(/permission denied/)
+  })
+
+  it('títulos e itens vazios ou compridos são recusados', async () => {
+    await expect(como(PAULO, `insert into public.listas (titulo) values (' ')`)).rejects.toThrow(/check/)
+    await expect(
+      como(PAULO, `insert into public.lista_itens (lista_id, texto) values ($1, '  ')`, [listaId]),
+    ).rejects.toThrow(/check/)
+    await expect(
+      como(PAULO, `insert into public.lista_itens (lista_id, texto) values ($1, $2)`, [listaId, 'x'.repeat(121)]),
+    ).rejects.toThrow(/check/)
+  })
+
+  it('apagar a lista apaga os itens', async () => {
+    await como(ELA, `delete from public.listas where id = $1`, [listaId])
+    expect((await db.query('select 1 from public.lista_itens')).rows).toEqual([])
+  })
+})
+
+describe('notas', () => {
+  let notaId = ''
+
+  it('qualquer um cria uma nota; o casal preenche-se sozinho', async () => {
+    const [n] = await como<{ id: string; criado_em: string; atualizado_em: string }>(
+      PAULO,
+      `insert into public.notas (titulo, texto) values ('Ideias de viagem', 'Lisboa, Porto') returning id, criado_em, atualizado_em`,
+    )
+    notaId = n.id
+    expect(n.criado_em).toEqual(n.atualizado_em)
+  })
+
+  it('os dois vêem; outros casais e quem não tem casal não', async () => {
+    expect(await como(ELA, 'select 1 from public.notas')).toHaveLength(1)
+    expect(await como(OUTRO, 'select 1 from public.notas')).toEqual([])
+    expect(await como(INTRUSO, 'select 1 from public.notas')).toEqual([])
+    await expect(como(null, 'select 1 from public.notas')).rejects.toThrow(/permission denied/)
+  })
+
+  it('a outra pessoa edita e a data da alteração é sempre a da base de dados', async () => {
+    await db.exec('select pg_sleep(0.02)')
+    const [n] = await como<{ texto: string; mudou: boolean }>(
+      ELA,
+      `update public.notas set texto = 'Lisboa, Porto, Madeira', atualizado_em = '2000-01-01' where id = $1
+       returning texto, atualizado_em > criado_em as mudou`,
+      [notaId],
+    ).catch(() => [null])
+    // atualizado_em não é uma coluna editável: o pedido é recusado
+    expect(n).toBeNull()
+    await db.exec('select pg_sleep(0.02)')
+    const [ok] = await como<{ texto: string; mudou: boolean }>(
+      ELA,
+      `update public.notas set texto = 'Lisboa, Porto, Madeira' where id = $1 returning texto, atualizado_em > criado_em as mudou`,
+      [notaId],
+    )
+    expect(ok).toEqual({ texto: 'Lisboa, Porto, Madeira', mudou: true })
+  })
+
+  it('outro casal não edita nem apaga', async () => {
+    expect(await como(OUTRO, `update public.notas set titulo = 'Hackeada' returning id`)).toEqual([])
+    expect(await como(OUTRO, `delete from public.notas returning id`)).toEqual([])
+  })
+
+  it('título vazio ou texto enorme são recusados; ninguém escolhe o casal', async () => {
+    await expect(como(PAULO, `insert into public.notas (titulo) values (' ')`)).rejects.toThrow(/check/)
+    await expect(
+      como(PAULO, `insert into public.notas (titulo, texto) values ('x', $1)`, ['x'.repeat(10001)]),
+    ).rejects.toThrow(/check/)
+    await expect(
+      como(PAULO, `insert into public.notas (casal_id, titulo) values (gen_random_uuid(), 'x')`),
+    ).rejects.toThrow(/permission denied/)
+  })
+
+  it('qualquer um dos dois apaga', async () => {
+    expect(await como(PAULO, `delete from public.notas where id = $1 returning id`, [notaId])).toHaveLength(1)
+  })
+})

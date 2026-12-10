@@ -1,5 +1,5 @@
 -- Guardados dos Momos — Etapa 3: casal sem contas (nome + código do casal);
--- Etapa 4: dates, tiers e fotos; Etapa 5: presentes; Etapa 6: memórias (no fim deste ficheiro).
+-- Etapa 4: dates, tiers e fotos; Etapa 5: presentes; Etapa 6: memórias; Etapa 7: recados, listas e notas (no fim deste ficheiro).
 -- Colar no Supabase: SQL Editor → New query → Run. Pode correr-se mais de uma vez.
 --
 -- Não há email nem palavra-passe. Cada telemóvel entra sozinho como utilizador anónimo
@@ -513,3 +513,173 @@ drop policy if exists memorias_fotos_apagar on storage.objects;
 create policy memorias_fotos_apagar on storage.objects
   for delete to authenticated
   using (bucket_id = 'memorias' and (storage.foldername(name))[1] = public.meu_casal_id()::text);
+-- ============================================================================
+-- Etapa 7: recados, listas e notas
+--
+--   recados       mensagens curtas de um para o outro. Quem recebe marca como lido
+--   listas        listas partilhadas (compras, filmes, sítios...) com itens que se riscam
+--   lista_itens   os itens de cada lista
+--   notas         cadernos de texto partilhados
+-- Os dois do casal podem mexer em tudo, menos nos recados: só se apaga o que se escreveu
+-- e só quem recebe os marca como lidos.
+-- ============================================================================
+
+create table if not exists public.recados (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  de_id uuid not null default public.meu_membro_id() references public.membros (id) on delete cascade,
+  texto text not null check (char_length(btrim(texto)) between 1 and 300),
+  lido_em timestamptz,
+  criado_em timestamptz not null default now()
+);
+
+create index if not exists recados_casal_idx on public.recados (casal_id, criado_em desc);
+
+create table if not exists public.listas (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 60),
+  criado_por uuid default public.meu_membro_id() references public.membros (id) on delete set null,
+  criado_em timestamptz not null default now()
+);
+
+create table if not exists public.lista_itens (
+  id uuid primary key default gen_random_uuid(),
+  lista_id uuid not null references public.listas (id) on delete cascade,
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  texto text not null check (char_length(btrim(texto)) between 1 and 120),
+  feito boolean not null default false,
+  criado_em timestamptz not null default now()
+);
+
+create index if not exists lista_itens_lista_idx on public.lista_itens (lista_id, criado_em);
+
+create table if not exists public.notas (
+  id uuid primary key default gen_random_uuid(),
+  casal_id uuid not null default public.meu_casal_id() references public.casais (id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 80),
+  texto text check (texto is null or char_length(texto) <= 10000),
+  criado_por uuid default public.meu_membro_id() references public.membros (id) on delete set null,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- A data da última alteração é sempre a da base de dados, nunca a do telemóvel
+create or replace function public.notas_tocar() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.atualizado_em := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists notas_tocar on public.notas;
+create trigger notas_tocar before update on public.notas
+  for each row execute function public.notas_tocar();
+
+alter table public.recados enable row level security;
+alter table public.listas enable row level security;
+alter table public.lista_itens enable row level security;
+alter table public.notas enable row level security;
+
+revoke all on public.recados from anon, authenticated;
+revoke all on public.listas from anon, authenticated;
+revoke all on public.lista_itens from anon, authenticated;
+revoke all on public.notas from anon, authenticated;
+
+-- casal_id, de_id e criado_por vêm sempre do próprio telemóvel (valores por defeito)
+grant select, delete on public.recados to authenticated;
+grant insert (texto) on public.recados to authenticated;
+grant update (lido_em) on public.recados to authenticated;
+grant select, delete on public.listas to authenticated;
+grant insert (titulo) on public.listas to authenticated;
+grant update (titulo) on public.listas to authenticated;
+grant select, delete on public.lista_itens to authenticated;
+grant insert (lista_id, texto) on public.lista_itens to authenticated;
+grant update (texto, feito) on public.lista_itens to authenticated;
+grant select, delete on public.notas to authenticated;
+grant insert (titulo, texto) on public.notas to authenticated;
+grant update (titulo, texto) on public.notas to authenticated;
+
+-- Recados
+drop policy if exists recados_ver on public.recados;
+create policy recados_ver on public.recados
+  for select to authenticated
+  using (casal_id = public.meu_casal_id());
+
+drop policy if exists recados_criar on public.recados;
+create policy recados_criar on public.recados
+  for insert to authenticated
+  with check (casal_id = public.meu_casal_id() and de_id = public.meu_membro_id());
+
+-- Só quem recebe (não quem escreveu) marca como lido
+drop policy if exists recados_marcar_lido on public.recados;
+create policy recados_marcar_lido on public.recados
+  for update to authenticated
+  using (casal_id = public.meu_casal_id() and de_id <> public.meu_membro_id())
+  with check (casal_id = public.meu_casal_id() and de_id <> public.meu_membro_id());
+
+drop policy if exists recados_apagar_o_meu on public.recados;
+create policy recados_apagar_o_meu on public.recados
+  for delete to authenticated
+  using (de_id = public.meu_membro_id());
+
+-- Listas e itens: os dois do casal mexem em tudo
+drop policy if exists listas_ver on public.listas;
+create policy listas_ver on public.listas
+  for select to authenticated using (casal_id = public.meu_casal_id());
+
+drop policy if exists listas_criar on public.listas;
+create policy listas_criar on public.listas
+  for insert to authenticated with check (casal_id = public.meu_casal_id());
+
+drop policy if exists listas_editar on public.listas;
+create policy listas_editar on public.listas
+  for update to authenticated
+  using (casal_id = public.meu_casal_id()) with check (casal_id = public.meu_casal_id());
+
+drop policy if exists listas_apagar on public.listas;
+create policy listas_apagar on public.listas
+  for delete to authenticated using (casal_id = public.meu_casal_id());
+
+drop policy if exists lista_itens_ver on public.lista_itens;
+create policy lista_itens_ver on public.lista_itens
+  for select to authenticated using (casal_id = public.meu_casal_id());
+
+-- O subselect só vê listas do meu casal
+drop policy if exists lista_itens_criar on public.lista_itens;
+create policy lista_itens_criar on public.lista_itens
+  for insert to authenticated
+  with check (
+    casal_id = public.meu_casal_id()
+    and exists (select 1 from public.listas l where l.id = lista_id)
+  );
+
+drop policy if exists lista_itens_editar on public.lista_itens;
+create policy lista_itens_editar on public.lista_itens
+  for update to authenticated
+  using (casal_id = public.meu_casal_id()) with check (casal_id = public.meu_casal_id());
+
+drop policy if exists lista_itens_apagar on public.lista_itens;
+create policy lista_itens_apagar on public.lista_itens
+  for delete to authenticated using (casal_id = public.meu_casal_id());
+
+-- Notas
+drop policy if exists notas_ver on public.notas;
+create policy notas_ver on public.notas
+  for select to authenticated using (casal_id = public.meu_casal_id());
+
+drop policy if exists notas_criar on public.notas;
+create policy notas_criar on public.notas
+  for insert to authenticated with check (casal_id = public.meu_casal_id());
+
+drop policy if exists notas_editar on public.notas;
+create policy notas_editar on public.notas
+  for update to authenticated
+  using (casal_id = public.meu_casal_id()) with check (casal_id = public.meu_casal_id());
+
+drop policy if exists notas_apagar on public.notas;
+create policy notas_apagar on public.notas
+  for delete to authenticated using (casal_id = public.meu_casal_id());

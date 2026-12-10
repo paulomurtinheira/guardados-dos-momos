@@ -632,3 +632,137 @@ button.tier[aria-pressed='true'] {
   line-height: 1;
   cursor: pointer;
 }
+/* Recados, listas e notas */
+.recado {
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.recado-novo {
+  background: var(--rosa-claro);
+}
+
+.recado-novo .cartao-rotulo {
+  color: var(--texto);
+}
+
+.recado-texto {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--texto);
+  font-family: var(--fonte-titulo);
+  font-size: 1.15rem;
+}
+
+.recado-meu {
+  background: var(--rosa-claro);
+}
+
+.caixa-recado {
+  margin-bottom: 20px;
+}
+
+.entrada-icone {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 1.5rem;
+}
+
+.adicionar-item {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.adicionar-item input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--rosa-claro);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--texto);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.adicionar-item .chip {
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  background: var(--rosa-claro);
+  font-size: 1.4rem;
+}
+
+.itens {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.itens li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--creme-escuro);
+  border-radius: 14px;
+}
+
+.item-texto {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item-caixa {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--rosa);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--rosa-escuro);
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.item-feito .item-texto {
+  color: var(--texto-suave);
+  text-decoration: line-through;
+}
+
+.item-feito .item-caixa {
+  background: var(--rosa-claro);
+}
+
+.item-tirar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--texto-suave);
+  font-size: 1.3rem;
+  cursor: pointer;
+}

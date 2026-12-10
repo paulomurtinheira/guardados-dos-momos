@@ -105,12 +105,18 @@ function Principal({ cliente, casal, membros, eu, acoes }: PrincipalProps) {
     <div className="app">
       <main className="conteudo">
         {ativo === 'inicio' && (
-          <Inicio casal={casal} membros={membros} guardarDatas={acoes.guardarDatas} />
+          <Inicio
+            cliente={cliente}
+            casal={casal}
+            membros={membros}
+            eu={eu}
+            guardarDatas={acoes.guardarDatas}
+          />
         )}
         {ativo === 'memorias' && <Memorias cliente={cliente} casalId={casal.id} />}
         {ativo === 'dates' && <Dates cliente={cliente} casalId={casal.id} membros={membros} eu={eu} />}
         {ativo === 'presentes' && <Presentes cliente={cliente} membros={membros} eu={eu} />}
-        {ativo === 'mais' && <Mais casal={casal} membros={membros} eu={eu} />}
+        {ativo === 'mais' && <Mais cliente={cliente} casal={casal} membros={membros} eu={eu} />}
       </main>
       <TabBar ativo={ativo} aoEscolher={setAtivo} />
     </div>

@@ -1,25 +1,55 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { useState } from 'react'
 import { CodigoCasal } from '../components/CodigoCasal'
 import type { Casal, Membro } from '../lib/casal'
+import { Listas } from './Listas'
+import { Notas } from './Notas'
+import { Recados } from './Recados'
 
 interface MaisProps {
+  cliente: SupabaseClient
   casal: Casal
   membros: Membro[]
   /** Id da pessoa que está a usar este telemóvel. */
   eu: string | null
 }
 
-export function Mais({ casal, membros, eu }: MaisProps) {
+type Ecra = 'menu' | 'recados' | 'listas' | 'notas'
+
+const ENTRADAS: Array<[Exclude<Ecra, 'menu'>, string, string, string]> = [
+  ['recados', '💌', 'Recados', 'Mensagens curtas um para o outro'],
+  ['listas', '📝', 'Listas', 'Compras, filmes, sítios a visitar'],
+  ['notas', '🗒️', 'Notas', 'Ideias, planos e coisas para lembrar'],
+]
+
+export function Mais({ cliente, casal, membros, eu }: MaisProps) {
+  const [ecra, setEcra] = useState<Ecra>('menu')
+  const voltar = () => setEcra('menu')
+
+  if (ecra === 'recados') return <Recados cliente={cliente} membros={membros} eu={eu} aoVoltar={voltar} />
+  if (ecra === 'listas') return <Listas cliente={cliente} aoVoltar={voltar} />
+  if (ecra === 'notas') return <Notas cliente={cliente} aoVoltar={voltar} />
+
   return (
     <section>
       <h1 className="pagina-titulo">Mais</h1>
-      <p className="pagina-subtitulo">Notas, listas e o que vier a seguir</p>
+      <p className="pagina-subtitulo">O dia a dia a dois</p>
 
-      <div className="vazio">
-        <span className="vazio-icone" aria-hidden="true">
-          ✨
-        </span>
-        <span>Notas e listas partilhadas. Em breve.</span>
-      </div>
+      <ul className="lista-dates">
+        {ENTRADAS.map(([id, icone, titulo, detalhe]) => (
+          <li key={id}>
+            <button type="button" className="date-cartao" onClick={() => setEcra(id)}>
+              <span className="entrada-icone" aria-hidden="true">
+                {icone}
+              </span>
+              <span className="date-texto">
+                <span className="date-titulo">{titulo}</span>
+                <span className="date-detalhe">{detalhe}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
 
       <div className="cartao conta">
         <span className="cartao-rotulo">O vosso casal</span>
