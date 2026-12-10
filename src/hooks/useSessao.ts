@@ -1,7 +1,7 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState } from 'react'
 import { mensagemDeErro } from '../lib/erros'
-import { eFalhaDeRede, lerSessaoGuardada } from '../lib/sessao'
+import { eFalhaDeRede, eSessaoMorta, lerSessaoGuardada } from '../lib/sessao'
 import { chaveSessao } from '../lib/supabase'
 
 export interface EstadoSessao {
@@ -28,7 +28,15 @@ export function useSessao(cliente: SupabaseClient): [EstadoSessao, () => void] {
 
     async function iniciar() {
       const { data, error: falhaSessao } = await cliente.auth.getSession()
-      if (data.session) return definir(data.session)
+      if (data.session) {
+        // O token pode ser válido mas o utilizador já não existir (apagado na base de dados).
+        // Sem esta verificação, criar o casal falharia com "algo correu mal" para sempre.
+        const { error: falhaUtilizador } = await cliente.auth.getUser()
+        if (!eSessaoMorta(falhaUtilizador)) return definir(data.session)
+        // Terminar a sessão local dispara SIGNED_OUT, e o código de baixo entra de novo
+        await cliente.auth.signOut({ scope: 'local' })
+        return
+      }
 
       // Sem internet o supabase-js não consegue renovar um token expirado e devolve "sem sessão".
       // Entrar de novo agora criaria outra pessoa e perdia-se o lugar no casal: usa-se a sessão

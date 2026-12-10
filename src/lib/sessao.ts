@@ -26,6 +26,22 @@ export function lerSessaoGuardada(texto: string | null): Session | null {
   }
 }
 
+/**
+ * A sessão guardada já não serve: o utilizador foi apagado da base de dados, ou a sessão foi
+ * revogada. O servidor responde 401/403 (por exemplo "user_not_found"). Entrar de novo resolve.
+ */
+export function eSessaoMorta(
+  erro: { name?: string; status?: number; code?: string } | null | undefined,
+): boolean {
+  if (!erro || eFalhaDeRede(erro)) return false
+  return (
+    erro.status === 401 ||
+    erro.status === 403 ||
+    erro.code === 'user_not_found' ||
+    erro.code === 'session_not_found'
+  )
+}
+
 /** Uma falha de rede (sem internet), e não uma sessão recusada pelo servidor. */
 export function eFalhaDeRede(erro: { name?: string } | null | undefined): boolean {
   return erro?.name === 'AuthRetryableFetchError'

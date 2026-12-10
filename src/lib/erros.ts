@@ -7,6 +7,7 @@ const REGRAS: Array<[trecho: string, mensagem: string]> = [
     'Esse casal já tem duas pessoas. Se estás a recuperar o teu lugar, escreve o mesmo nome que usaste da primeira vez.',
   ],
   ['ja_tem_casal', 'Este telemóvel já pertence a um casal.'],
+  ['aparelhos_user_id_fkey', 'A ligação deste telemóvel expirou. Fecha a app e abre-a outra vez.'],
   ['sem_sessao', 'A ligação expirou. Fecha a app e abre-a outra vez.'],
   ['casais_ordem_das_datas', 'Só se pode começar a namorar depois de se conhecerem.'],
   ['membros_nome_unico', 'Já há alguém com esse nome neste casal.'],
