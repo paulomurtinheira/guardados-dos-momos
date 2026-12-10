@@ -206,3 +206,66 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Entrada, ligação do casal e mensagens */
+.mensagem-ecra {
+  margin: 20vh 0 24px;
+  text-align: center;
+  color: var(--texto-suave);
+}
+
+.aviso {
+  margin: 0;
+  color: var(--texto);
+  font-size: 0.9rem;
+}
+
+.botao:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.alternar {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 20px;
+  background: var(--creme-escuro);
+  border-radius: 999px;
+}
+
+.alternar button {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.alternar button[aria-selected='true'] {
+  background: var(--rosa-claro);
+  color: var(--texto);
+}
+
+.convite {
+  align-items: center;
+  margin-top: 16px;
+  text-align: center;
+}
+
+.convite-codigo {
+  margin: 8px 0 0;
+  color: var(--rosa-escuro);
+  font-family: var(--fonte-titulo);
+  font-size: 1.8rem;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+.conta {
+  margin-top: 16px;
+}

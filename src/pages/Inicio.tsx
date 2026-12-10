@@ -1,30 +1,49 @@
 import { useState } from 'react'
 import { Contador } from '../components/Contador'
+import { Convite } from '../components/Convite'
 import { FormularioMarcos } from '../components/FormularioMarcos'
 import { useHoje } from '../hooks/useHoje'
-import { carregarMarcos, guardarMarcos, type Marcos } from '../lib/armazenamento'
+import type { Casal, Marcos, Membro } from '../lib/casal'
 
-export function Inicio() {
-  const [marcos, setMarcos] = useState<Marcos | null>(carregarMarcos)
+interface InicioProps {
+  casal: Casal
+  membros: Membro[]
+  guardarDatas: (marcos: Marcos) => Promise<string | null>
+}
+
+export function Inicio({ casal, membros, guardarDatas }: InicioProps) {
   const [aEditar, setAEditar] = useState(false)
   const hoje = useHoje()
 
-  function guardar(novos: Marcos) {
-    guardarMarcos(novos)
-    setMarcos(novos)
-    setAEditar(false)
+  async function guardar(novos: Marcos) {
+    const falha = await guardarDatas(novos)
+    if (!falha) setAEditar(false)
+    return falha
   }
 
-  if (!marcos || aEditar) {
+  if (!casal.marcos || aEditar) {
     return (
       <FormularioMarcos
-        inicial={marcos}
+        inicial={casal.marcos}
         hoje={hoje}
         aoGuardar={guardar}
-        aoCancelar={marcos ? () => setAEditar(false) : undefined}
+        aoCancelar={casal.marcos ? () => setAEditar(false) : undefined}
       />
     )
   }
 
-  return <Contador marcos={marcos} hoje={hoje} aoEditar={() => setAEditar(true)} />
+  const subtitulo =
+    membros.length === 2 ? membros.map((m) => m.nome).join(' & ') : 'O nosso cantinho'
+
+  return (
+    <>
+      <Contador
+        marcos={casal.marcos}
+        hoje={hoje}
+        subtitulo={subtitulo}
+        aoEditar={() => setAEditar(true)}
+      />
+      {membros.length < 2 && <Convite codigo={casal.codigoConvite} />}
+    </>
+  )
 }

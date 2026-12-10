@@ -1,0 +1,101 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  casalDaLinha,
+  marcosParaLinha,
+  type Casal,
+  type LinhaCasal,
+  type Marcos,
+  type Membro,
+} from '../lib/casal'
+import { mensagemDeErro } from '../lib/erros'
+
+export type EstadoCasal =
+  | { tipo: 'a-carregar' }
+  | { tipo: 'erro'; mensagem: string }
+  | { tipo: 'sem-casal' }
+  | { tipo: 'pronto'; casal: Casal; membros: Membro[] }
+
+export interface AcoesCasal {
+  criarCasal: (nome: string) => Promise<string | null>
+  entrarCasal: (codigo: string, nome: string) => Promise<string | null>
+  guardarDatas: (marcos: Marcos) => Promise<string | null>
+  recarregar: () => Promise<void>
+}
+
+/**
+ * O casal de quem está autenticado. As regras de acesso da base de dados garantem
+ * que só se recebe o próprio casal. As ações devolvem uma mensagem de erro, ou null se correu bem.
+ */
+export function useCasal(cliente: SupabaseClient): [EstadoCasal, AcoesCasal] {
+  const [estado, setEstado] = useState<EstadoCasal>({ tipo: 'a-carregar' })
+
+  const recarregar = useCallback(async () => {
+    const [casais, membros] = await Promise.all([
+      cliente.from('casais').select('id, codigo_convite, conhecemos, namoro').maybeSingle<LinhaCasal>(),
+      cliente.from('membros').select('user_id, nome'),
+    ])
+
+    if (casais.error || membros.error) {
+      const mensagem = mensagemDeErro(casais.error ?? membros.error)
+      // Se já havia dados, mantê-los: uma falha de rede ao voltar à app não deve apagar o ecrã
+      setEstado((atual) => (atual.tipo === 'pronto' ? atual : { tipo: 'erro', mensagem }))
+    } else if (!casais.data) {
+      setEstado({ tipo: 'sem-casal' })
+    } else {
+      setEstado({
+        tipo: 'pronto',
+        casal: casalDaLinha(casais.data),
+        membros: (membros.data ?? []).map((m) => ({ userId: m.user_id, nome: m.nome })),
+      })
+    }
+  }, [cliente])
+
+  useEffect(() => {
+    void recarregar()
+    // Voltar à app (ex.: depois de a outra pessoa ter entrado ou mudado as datas)
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible') void recarregar()
+    }
+    document.addEventListener('visibilitychange', aoVoltar)
+    window.addEventListener('focus', aoVoltar)
+    return () => {
+      document.removeEventListener('visibilitychange', aoVoltar)
+      window.removeEventListener('focus', aoVoltar)
+    }
+  }, [recarregar])
+
+  const acoes: AcoesCasal = {
+    recarregar,
+
+    async criarCasal(nome) {
+      const { error } = await cliente.rpc('criar_casal', { p_nome: nome.trim() })
+      if (error) return mensagemDeErro(error)
+      await recarregar()
+      return null
+    },
+
+    async entrarCasal(codigo, nome) {
+      const { error } = await cliente.rpc('entrar_casal', { p_codigo: codigo, p_nome: nome.trim() })
+      if (error) return mensagemDeErro(error)
+      await recarregar()
+      return null
+    },
+
+    async guardarDatas(marcos) {
+      if (estado.tipo !== 'pronto') return 'Ainda a carregar. Tenta outra vez.'
+      // .select() devolve as linhas alteradas: vazio quer dizer que nada foi guardado
+      const { data, error } = await cliente
+        .from('casais')
+        .update(marcosParaLinha(marcos))
+        .eq('id', estado.casal.id)
+        .select('id')
+      if (error) return mensagemDeErro(error)
+      if (!data || data.length === 0) return 'Não foi possível guardar. Tenta outra vez.'
+      await recarregar()
+      return null
+    },
+  }
+
+  return [estado, acoes]
+}

@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
+import type { Marcos } from '../lib/casal'
 import { compararDias, lerIso, paraIso, type Dia } from '../lib/datas'
-import type { Marcos } from '../lib/armazenamento'
 
 interface FormularioMarcosProps {
   inicial: Marcos | null
   hoje: Dia
-  aoGuardar: (marcos: Marcos) => void
-  /** Só existe quando já há datas guardadas (editar); no primeiro arranque não se pode cancelar. */
+  /** Devolve uma mensagem de erro, ou null se guardou. */
+  aoGuardar: (marcos: Marcos) => Promise<string | null>
+  /** Só existe quando já há datas guardadas (editar); a primeira vez não se pode cancelar. */
   aoCancelar?: () => void
 }
 
@@ -14,10 +15,11 @@ export function FormularioMarcos({ inicial, hoje, aoGuardar, aoCancelar }: Formu
   const [conhecemos, setConhecemos] = useState(inicial ? paraIso(inicial.conhecemos) : '')
   const [namoro, setNamoro] = useState(inicial ? paraIso(inicial.namoro) : '')
   const [erro, setErro] = useState<string | null>(null)
+  const [aEnviar, setAEnviar] = useState(false)
 
   const maximo = paraIso(hoje)
 
-  function submeter(evento: FormEvent) {
+  async function submeter(evento: FormEvent) {
     evento.preventDefault()
     const c = lerIso(conhecemos)
     const n = lerIso(namoro)
@@ -29,7 +31,10 @@ export function FormularioMarcos({ inicial, hoje, aoGuardar, aoCancelar }: Formu
       setErro('Só se pode começar a namorar depois de se conhecerem.')
     } else {
       setErro(null)
-      aoGuardar({ conhecemos: c, namoro: n })
+      setAEnviar(true)
+      const falha = await aoGuardar({ conhecemos: c, namoro: n })
+      setAEnviar(false)
+      setErro(falha) // null quando correu bem: o ecrã muda sozinho
     }
   }
 
@@ -66,8 +71,8 @@ export function FormularioMarcos({ inicial, hoje, aoGuardar, aoCancelar }: Formu
           </p>
         )}
 
-        <button type="submit" className="botao">
-          Guardar
+        <button type="submit" className="botao" disabled={aEnviar}>
+          {aEnviar ? 'A guardar…' : 'Guardar'}
         </button>
         {aoCancelar && (
           <button type="button" className="botao-texto" onClick={aoCancelar}>

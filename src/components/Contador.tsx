@@ -1,19 +1,16 @@
-import {
-  decompor,
-  diasEntre,
-  proximoMesversario,
-  type Dia,
-} from '../lib/datas'
-import type { Marcos } from '../lib/armazenamento'
+import type { Marcos } from '../lib/casal'
+import { decompor, diasEntre, proximoMesversario, type Dia } from '../lib/datas'
 import { descreverDuracao, formatarData, plural, rotuloMeses } from '../lib/texto'
 
 interface ContadorProps {
   marcos: Marcos
   hoje: Dia
+  /** Por baixo do título: os nomes do casal, ou "O nosso cantinho". */
+  subtitulo: string
   aoEditar: () => void
 }
 
-export function Contador({ marcos, hoje, aoEditar }: ContadorProps) {
+export function Contador({ marcos, hoje, subtitulo, aoEditar }: ContadorProps) {
   const diasNamoro = Math.max(diasEntre(marcos.namoro, hoje), 0)
   const diasConhecer = Math.max(diasEntre(marcos.conhecemos, hoje), 0)
   const proximo = proximoMesversario(marcos.namoro, hoje)
@@ -22,7 +19,7 @@ export function Contador({ marcos, hoje, aoEditar }: ContadorProps) {
   return (
     <section>
       <h1 className="pagina-titulo">Guardados dos Momos</h1>
-      <p className="pagina-subtitulo">O nosso cantinho</p>
+      <p className="pagina-subtitulo">{subtitulo}</p>
 
       <div className="hero">
         <span className="hero-rotulo">Juntos há</span>
