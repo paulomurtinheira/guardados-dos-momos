@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export type SeparadorId = 'inicio' | 'memorias' | 'notas' | 'listas'
+export type SeparadorId = 'inicio' | 'memorias' | 'dates' | 'presentes' | 'mais'
 
 interface Separador {
   id: SeparadorId
@@ -14,7 +14,7 @@ const SEPARADORES: Separador[] = [
     nome: 'Início',
     icone: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 20.5C6 16 3.5 12.6 3.5 9.2A4.2 4.2 0 0 1 7.7 5c1.8 0 3.4 1 4.3 2.6C12.9 6 14.5 5 16.3 5a4.2 4.2 0 0 1 4.2 4.2c0 3.4-2.5 6.800-8.500 11.300Z" />
+        <path d="M12 20.5C6 16 3.5 12.6 3.5 9.2A4.2 4.2 0 0 1 7.7 5c1.8 0 3.4 1 4.3 2.6C12.9 6 14.5 5 16.3 5a4.2 4.2 0 0 1 4.2 4.2c0 3.4-2.5 6.8-8.5 11.3Z" />
       </svg>
     ),
   },
@@ -23,29 +23,41 @@ const SEPARADORES: Separador[] = [
     nome: 'Memórias',
     icone: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="3.500" y="5" width="17" height="14" rx="3" />
-        <circle cx="9" cy="10" r="1.600" />
-        <path d="m4 17 5-4.500 3.500 3 2.500-2 5 4" />
+        <rect x="3.5" y="5" width="17" height="14" rx="3" />
+        <circle cx="9" cy="10" r="1.6" />
+        <path d="m4 17 5-4.5 3.5 3 2.5-2 5 4" />
       </svg>
     ),
   },
   {
-    id: 'notas',
-    nome: 'Notas',
+    id: 'dates',
+    nome: 'Dates',
     icone: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="3.500" y="5.500" width="17" height="13" rx="3" />
-        <path d="m4.500 8 7.500 5.500L19.500 8" />
+        <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+        <path d="M3.5 10h17M8 3v4M16 3v4" />
       </svg>
     ),
   },
   {
-    id: 'listas',
-    nome: 'Listas',
+    id: 'presentes',
+    nome: 'Presentes',
     icone: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M9.500 7h10M9.500 12h10M9.500 17h10" />
-        <path d="m4.500 7 1 1 1.800-2M4.500 12l1 1 1.800-2M4.500 17l1 1 1.800-2" />
+        <rect x="4" y="10.5" width="16" height="9.5" rx="2" />
+        <rect x="3" y="7.5" width="18" height="3" rx="1.5" />
+        <path d="M12 7.5V20M12 7.5c-1.4-3-5-3.2-5-1.2s3.4 1.2 5 1.2Zm0 0c1.4-3 5-3.2 5-1.2s-3.4 1.2-5 1.2Z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'mais',
+    nome: 'Mais',
+    icone: (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+        <circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none" />
       </svg>
     ),
   },

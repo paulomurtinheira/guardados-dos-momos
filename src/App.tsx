@@ -2,6 +2,7 @@ import { useState } from 'react'
 import './App.css'
 import { Pagina } from './components/Pagina'
 import { TabBar, type SeparadorId } from './components/TabBar'
+import { Inicio } from './pages/Inicio'
 
 function App() {
   const [ativo, setAtivo] = useState<SeparadorId>('inicio')
@@ -9,36 +10,37 @@ function App() {
   return (
     <div className="app">
       <main className="conteudo">
-        {ativo === 'inicio' && (
-          <Pagina
-            titulo="Guardados dos Momos"
-            subtitulo="O nosso cantinho"
-            icone="🤍"
-            mensagemVazia="Aqui vai viver o contador do nosso tempo juntos."
-          />
-        )}
+        {ativo === 'inicio' && <Inicio />}
         {ativo === 'memorias' && (
           <Pagina
             titulo="Memórias"
-            subtitulo="Os nossos momentos"
-            icone="📷"
-            mensagemVazia="Ainda não há fotos. Em breve."
+            subtitulo="Um capítulo por mês"
+            icone="📖"
+            mensagemVazia="O livro dos nossos meses vai viver aqui. Em breve."
           />
         )}
-        {ativo === 'notas' && (
+        {ativo === 'dates' && (
           <Pagina
-            titulo="Notas"
-            subtitulo="Cartinhas e mensagens"
-            icone="💌"
-            mensagemVazia="Ainda não há notas. Em breve."
+            titulo="Dates"
+            subtitulo="Próximos, tier list e todos os que já fizemos"
+            icone="🍽️"
+            mensagemVazia="Ainda não há dates. Em breve."
           />
         )}
-        {ativo === 'listas' && (
+        {ativo === 'presentes' && (
           <Pagina
-            titulo="Listas"
-            subtitulo="Planos a dois"
+            titulo="Presentes"
+            subtitulo="O que gostávamos de receber"
+            icone="🎁"
+            mensagemVazia="As listas de desejos de cada um. Em breve."
+          />
+        )}
+        {ativo === 'mais' && (
+          <Pagina
+            titulo="Mais"
+            subtitulo="Notas, listas e o que vier a seguir"
             icone="✨"
-            mensagemVazia="Ainda não há listas. Em breve."
+            mensagemVazia="Notas e listas partilhadas. Em breve."
           />
         )}
       </main>

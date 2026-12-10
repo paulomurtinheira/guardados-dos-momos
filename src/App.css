@@ -79,3 +79,130 @@
 .tab[aria-current='page'] svg {
   fill: var(--rosa-claro);
 }
+
+/* Contador do Início */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 20px;
+  margin-bottom: 16px;
+  text-align: center;
+  background: var(--rosa-claro);
+  border-radius: var(--raio);
+}
+
+.hero-rotulo {
+  color: var(--texto);
+  font-family: var(--fonte-titulo);
+  font-style: italic;
+  font-size: 1.1rem;
+}
+
+.hero-numero {
+  color: var(--creme);
+  font-family: var(--fonte-titulo);
+  font-size: 5rem;
+  line-height: 1.1;
+  text-shadow: 0 2px 0 var(--rosa);
+}
+
+.hero-unidade {
+  color: var(--texto);
+  font-size: 1.1rem;
+}
+
+.hero-detalhe {
+  margin-top: 12px;
+  color: var(--texto);
+  font-size: 0.95rem;
+  opacity: 0.8;
+}
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 20px;
+  margin-bottom: 12px;
+  background: var(--creme-escuro);
+  border-radius: var(--raio);
+}
+
+.cartao-rotulo {
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+
+.cartao-valor {
+  color: var(--texto);
+  font-family: var(--fonte-titulo);
+  font-size: 1.35rem;
+}
+
+.cartao-detalhe {
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+
+/* Formulários e botões */
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+.campo input {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--rosa-claro);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--texto);
+  font: inherit;
+  font-size: 1rem; /* 16px ou mais, para o iOS não fazer zoom ao focar */
+}
+
+.campo input:focus-visible {
+  outline: 2px solid var(--rosa);
+  outline-offset: 1px;
+}
+
+.erro {
+  margin: 0;
+  color: var(--rosa-escuro);
+  font-size: 0.9rem;
+}
+
+.botao {
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rosa-escuro);
+  color: var(--creme);
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.botao-texto {
+  display: block;
+  margin: 8px auto 0;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  cursor: pointer;
+}

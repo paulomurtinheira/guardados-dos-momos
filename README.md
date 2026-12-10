@@ -15,6 +15,7 @@ npm install      # instalar dependências
 npm run dev      # servidor de desenvolvimento
 npm run build    # compilar para produção (pasta dist)
 npm run lint     # verificar o código
+npm test         # testes (Vitest)
 npm run icones   # regenerar os ícones da PWA a partir de public/icon.svg
 ```
 
@@ -23,11 +24,12 @@ Requer Node 20+ (testado com Node 24).
 ## Etapas
 
 0. Decisões e arranque (concluída: projeto vazio a compilar)
-1. Esqueleto da PWA e instalação nos iPhones (feito localmente: tema, separadores, manifesto e ícones; falta publicar e instalar)
-2. Contador de tempo juntos (dados locais)
+1. Esqueleto da PWA e instalação nos iPhones (feito e publicado em https://paulomurtinheira.github.io/guardados-dos-momos/; falta instalar nos dois iPhones)
+2. Início e contador de tempo juntos (feito, dados só no telemóvel; barra com 5 separadores)
 3. Contas e ligação do casal (Supabase)
-4. Listas partilhadas
-5. Notas de amor e cápsula do tempo
-6. Galeria e linha do tempo
-7. Notificações e modo offline
-8. Acabamentos e testes nos dois iPhones
+4. Dates (próximos, tier list, todos com foto)
+5. Presentes (listas de desejos com reservas secretas)
+6. Livro de memórias mensal e fotos
+7. Notas e listas partilhadas
+8. Notificações e modo offline
+9. Acabamentos e testes nos dois iPhones
