@@ -8,6 +8,7 @@ import {
   type Marcos,
   type Membro,
 } from '../lib/casal'
+import { nomeDoAparelho, validarNome } from '../lib/aparelhos'
 import { mensagemDeErro } from '../lib/erros'
 import { esquecerCasal, lembrarCasal, lerCasalLembrado } from '../lib/lembrar'
 
@@ -28,6 +29,8 @@ export interface AcoesCasal {
   criarCasal: (nome: string) => Promise<ResultadoCriar>
   entrarCasal: (codigo: string, nome: string) => Promise<string | null>
   guardarDatas: (marcos: Marcos) => Promise<string | null>
+  /** Muda o nome e o emoji da pessoa que está a usar este aparelho. */
+  guardarPerfil: (nome: string, avatar: string | null) => Promise<string | null>
   recarregar: () => Promise<void>
 }
 
@@ -39,12 +42,14 @@ export function useCasal(cliente: SupabaseClient): [EstadoCasal, AcoesCasal] {
   const [estado, setEstado] = useState<EstadoCasal>({ tipo: 'a-carregar' })
   // A recuperação automática só se tenta uma vez por abertura da app
   const jaTentouRecuperar = useRef(false)
+  // Regista este aparelho (nome e "visto agora") uma vez por abertura da app
+  const jaRegistouAparelho = useRef(false)
 
   const recarregar = useCallback(async function carregar(): Promise<void> {
     const [casais, membros, aparelhos] = await Promise.all([
       cliente.from('casais').select('id, codigo_convite, conhecemos, namoro').maybeSingle<LinhaCasal>(),
-      cliente.from('membros').select('id, nome').order('criado_em'),
-      cliente.from('aparelhos').select('membro_id').maybeSingle<{ membro_id: string }>(),
+      cliente.from('membros').select('id, nome, avatar').order('criado_em'),
+      cliente.from('aparelhos').select('membro_id, nome').maybeSingle<{ membro_id: string; nome: string | null }>(),
     ])
 
     const falha = casais.error ?? membros.error ?? aparelhos.error
@@ -71,10 +76,18 @@ export function useCasal(cliente: SupabaseClient): [EstadoCasal, AcoesCasal] {
       const eu = aparelhos.data?.membro_id ?? null
       const meuNome = (membros.data ?? []).find((m) => m.id === eu)?.nome
       if (meuNome) lembrarCasal(localStorage, { codigo: casais.data.codigo_convite, nome: meuNome })
+      if (aparelhos.data && !jaRegistouAparelho.current) {
+        jaRegistouAparelho.current = true
+        const instalada = window.matchMedia('(display-mode: standalone)').matches
+        // Só dá nome ao aparelho se ainda não tem (a pessoa pode tê-lo mudado)
+        const nome = aparelhos.data.nome ? null : nomeDoAparelho(navigator.userAgent, instalada)
+        // O pedido do Supabase só parte quando se espera por ele (.then); falhar aqui não importa
+        void cliente.rpc('registar_aparelho', { p_nome: nome }).then(() => undefined)
+      }
       setEstado({
         tipo: 'pronto',
         casal: casalDaLinha(casais.data),
-        membros: (membros.data ?? []).map((m) => ({ id: m.id, nome: m.nome })),
+        membros: (membros.data ?? []).map((m) => ({ id: m.id, nome: m.nome, avatar: m.avatar ?? null })),
         eu,
       })
     }
@@ -108,6 +121,23 @@ export function useCasal(cliente: SupabaseClient): [EstadoCasal, AcoesCasal] {
       const { error } = await cliente.rpc('entrar_casal', { p_codigo: codigo, p_nome: nome.trim() })
       if (error) return mensagemDeErro(error)
       lembrarCasal(localStorage, { codigo, nome })
+      await recarregar()
+      return null
+    },
+
+    async guardarPerfil(nome, avatar) {
+      if (estado.tipo !== 'pronto' || !estado.eu) return 'Ainda a carregar. Tenta outra vez.'
+      const problema = validarNome(nome)
+      if (problema) return problema
+      const { data, error } = await cliente
+        .from('membros')
+        .update({ nome: nome.trim(), avatar })
+        .eq('id', estado.eu)
+        .select('id')
+      if (error) return mensagemDeErro(error)
+      if (!data || data.length === 0) return 'Não foi possível guardar. Tenta outra vez.'
+      // O nome serve para recuperar o lugar neste telemóvel: manter o que está guardado em dia
+      lembrarCasal(localStorage, { codigo: estado.casal.codigoConvite, nome })
       await recarregar()
       return null
     },

@@ -21,6 +21,8 @@ interface FormularioMemoriaProps {
   /** null para uma memória nova. */
   inicial: Memoria | null
   hoje: Dia
+  /** Dia já escolhido ao criar (por exemplo, a partir do calendário). */
+  diaInicial?: Dia
   /** Endereços temporários das fotos que a memória já tem, por caminho. */
   urls: Record<string, string>
   /** Devolve uma mensagem de erro, ou null se guardou. */
@@ -29,10 +31,10 @@ interface FormularioMemoriaProps {
   aoCancelar: () => void
 }
 
-export function FormularioMemoria({ inicial, hoje, urls, aoGuardar, aoApagar, aoCancelar }: FormularioMemoriaProps) {
+export function FormularioMemoria({ inicial, hoje, diaInicial, urls, aoGuardar, aoApagar, aoCancelar }: FormularioMemoriaProps) {
   const [titulo, setTitulo] = useState(inicial?.titulo ?? '')
   const [texto, setTexto] = useState(inicial?.texto ?? '')
-  const [dia, setDia] = useState(paraIso(inicial?.dia ?? hoje))
+  const [dia, setDia] = useState(paraIso(inicial?.dia ?? diaInicial ?? hoje))
   const [removidas, setRemovidas] = useState<FotoMemoria[]>([])
   const [novas, setNovas] = useState<FotoNova[]>([])
   const [aProcessar, setAProcessar] = useState(false)

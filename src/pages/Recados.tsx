@@ -47,7 +47,7 @@ export function Recados({ cliente, membros, eu, aoVoltar }: RecadosProps) {
   return (
     <section>
       {cabecalho}
-      {outro && <CaixaRecado para={outro.nome} aoEnviar={acoes.enviar} />}
+      <CaixaRecado para={outro?.nome ?? null} aoEnviar={acoes.enviar} />
 
       {erro && (
         <p className="erro" role="alert">

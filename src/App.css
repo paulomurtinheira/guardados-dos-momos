@@ -1178,3 +1178,130 @@ button.tier[aria-pressed='true'] {
   position: relative;
   z-index: 1;
 }
+
+/* Calendário das memórias */
+.alternar button[aria-pressed='true'] {
+  border: 2px solid var(--tinta);
+  background: var(--amarelo);
+  color: var(--tinta-fixa);
+}
+
+.calendario-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.calendario-mes {
+  color: var(--titulo);
+  font-size: 1.35rem;
+}
+
+.calendario-mes::first-letter {
+  text-transform: uppercase;
+}
+
+.calendario-grelha {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.calendario-semana {
+  color: var(--texto-suave);
+  font-family: var(--fonte-mao);
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.calendario-dia {
+  position: relative;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  cursor: pointer;
+}
+
+.calendario-com {
+  border-color: var(--tinta);
+  background: var(--rosa-sticker);
+  color: var(--tinta-fixa);
+  font-weight: 800;
+  box-shadow: 2px 2px 0 var(--tinta);
+}
+
+.calendario-hoje {
+  border: 2px dashed var(--destaque-texto);
+}
+
+.calendario-escolhido,
+.calendario-escolhido.calendario-com {
+  border: 2px solid var(--tinta);
+  background: var(--amarelo);
+  color: var(--tinta-fixa);
+}
+
+.calendario-coracao {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.calendario-dica {
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.calendario-vazio {
+  gap: 12px;
+}
+
+/* Perfil e aparelhos */
+.avatares {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.avatar-opcao {
+  min-height: 48px;
+  border: 2px solid var(--tinta);
+  border-radius: 14px;
+  background: var(--campo);
+  font-size: 1.6rem;
+  cursor: pointer;
+}
+
+.avatar-opcao[aria-checked='true'] {
+  background: var(--amarelo);
+  box-shadow: 2px 2px 0 var(--tinta);
+}
+
+.aparelho {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.aparelho-este {
+  background: var(--menta);
+  color: var(--tinta-fixa);
+}
+
+.aparelho-este .date-detalhe {
+  color: var(--tinta-fixa);
+}
+
+.etiqueta {
+  font-family: var(--fonte-mao);
+  font-weight: 700;
+}

@@ -13,6 +13,8 @@ const ELA = '00000000-0000-0000-0000-000000000002'
 const INTRUSO = '00000000-0000-0000-0000-000000000003'
 const OUTRO = '00000000-0000-0000-0000-000000000004'
 const PAULO_NOVO = '00000000-0000-0000-0000-000000000005' // o telemóvel do Paulo depois de reinstalar
+const PC_DO_PAULO = '00000000-0000-0000-0000-000000000006' // um segundo aparelho do mesmo Paulo
+const PC_DA_ELA = '00000000-0000-0000-0000-000000000007' // um segundo aparelho da Ela
 
 const SIMULACAO_SUPABASE = `
   create schema auth;
@@ -29,7 +31,8 @@ const SIMULACAO_SUPABASE = `
   -- o Supabase dá tudo por defeito; o esquema tem de retirar o que não é preciso
   alter default privileges in schema public grant all on tables to anon, authenticated;
   insert into auth.users (id) values
-    ('${PAULO}'), ('${ELA}'), ('${INTRUSO}'), ('${OUTRO}'), ('${PAULO_NOVO}');
+    ('${PAULO}'), ('${ELA}'), ('${INTRUSO}'), ('${OUTRO}'), ('${PAULO_NOVO}'),
+    ('${PC_DO_PAULO}'), ('${PC_DA_ELA}');
 
   -- armazenamento de ficheiros do Supabase, só o que as regras das fotos usam
   create schema storage;
@@ -1241,5 +1244,105 @@ describe('avisos no telemóvel (push)', () => {
     it('as pessoas da app não chamam a função dos gatilhos', async () => {
       await expect(como(PAULO, 'select public.avisar_novidade()')).rejects.toThrow(/permission denied/)
     })
+  })
+})
+
+describe('perfil e aparelhos', () => {
+  let codigo = ''
+  let nomePaulo = ''
+  let nomeEla = ''
+
+  beforeAll(async () => {
+    ;[{ codigo_convite: codigo }] = await como<{ codigo_convite: string }>(
+      PAULO,
+      'select codigo_convite from public.casais',
+    )
+    // O Paulo também entra no computador, com o mesmo nome; a Ela entra no dela
+    const nomes = await como<{ id: string; nome: string }>(PAULO, 'select id, nome from public.membros')
+    const euPaulo = (await como<{ membro_id: string }>(PAULO, 'select membro_id from public.aparelhos'))[0].membro_id
+    nomePaulo = nomes.find((m) => m.id === euPaulo)?.nome ?? ''
+    nomeEla = nomes.find((m) => m.id !== euPaulo)?.nome ?? ''
+    await como(PC_DO_PAULO, `select public.entrar_casal($1, $2)`, [codigo, nomePaulo])
+    await como(PC_DA_ELA, `select public.entrar_casal($1, $2)`, [codigo, nomeEla])
+  })
+
+  it('cada pessoa vê os seus aparelhos, com o próprio marcado, e não os do par', async () => {
+    const doPaulo = await como<{ id: string; este: boolean }>(PAULO, 'select id, este from public.meus_aparelhos()')
+    expect(doPaulo.map((a) => a.id).sort()).toContain(PC_DO_PAULO)
+    expect(doPaulo.map((a) => a.id)).not.toContain(PC_DA_ELA)
+    expect(doPaulo.filter((a) => a.este).map((a) => a.id)).toEqual([PAULO])
+
+    const daEla = await como<{ id: string }>(PC_DA_ELA, 'select id from public.meus_aparelhos()')
+    expect(daEla.map((a) => a.id)).not.toContain(PC_DO_PAULO)
+  })
+
+  it('quem não tem casal não vê aparelhos nenhuns e anónimos não chamam', async () => {
+    expect(await como(INTRUSO, 'select * from public.meus_aparelhos()')).toEqual([])
+    await expect(como(null, 'select * from public.meus_aparelhos()')).rejects.toThrow(/permission denied/)
+  })
+
+  it('o aparelho guarda o nome e a data da última vez; só mexe no seu', async () => {
+    await como(PC_DO_PAULO, `select public.registar_aparelho('Computador')`)
+    const aparelhos = await como<{ id: string; nome: string | null }>(
+      PAULO,
+      'select id, nome from public.meus_aparelhos()',
+    )
+    expect(aparelhos.find((a) => a.id === PC_DO_PAULO)?.nome).toBe('Computador')
+    expect(aparelhos.find((a) => a.id === PAULO)?.nome).toBeNull()
+  })
+
+  it('registar sem nome só atualiza a data e mantém o nome', async () => {
+    await como(PC_DO_PAULO, `select public.registar_aparelho(null)`)
+    await como(PC_DO_PAULO, `select public.registar_aparelho('   ')`)
+    const [a] = await como<{ nome: string }>(PC_DO_PAULO, 'select nome from public.meus_aparelhos() where este')
+    expect(a.nome).toBe('Computador')
+  })
+
+  it('um nome de aparelho enorme é recusado', async () => {
+    await expect(como(PAULO, `select public.registar_aparelho($1)`, ['x'.repeat(41)])).rejects.toThrow()
+  })
+
+  it('não se escreve direto na tabela dos aparelhos', async () => {
+    await expect(como(PAULO, `update public.aparelhos set nome = 'x'`)).rejects.toThrow(/permission denied/)
+    await expect(como(PAULO, `delete from public.aparelhos`)).rejects.toThrow(/permission denied/)
+  })
+
+  it('não se tira o próprio aparelho nem o do par', async () => {
+    expect(await como(PAULO, 'select public.remover_aparelho($1)', [PAULO])).toEqual([{ remover_aparelho: 0 }])
+    expect(await como(PAULO, 'select public.remover_aparelho($1)', [PC_DA_ELA])).toEqual([{ remover_aparelho: 0 }])
+    expect(await como(INTRUSO, 'select public.remover_aparelho($1)', [PC_DO_PAULO])).toEqual([{ remover_aparelho: 0 }])
+    expect(await como(PC_DO_PAULO, 'select 1 from public.meus_aparelhos() where este')).toHaveLength(1)
+    expect(await como(PC_DA_ELA, 'select 1 from public.meus_aparelhos() where este')).toHaveLength(1)
+  })
+
+  it('tira-se da lista outro aparelho da mesma pessoa', async () => {
+    expect(await como(PAULO, 'select public.remover_aparelho($1)', [PC_DO_PAULO])).toEqual([{ remover_aparelho: 1 }])
+    const ids = (await como<{ id: string }>(PAULO, 'select id from public.meus_aparelhos()')).map((a) => a.id)
+    expect(ids).not.toContain(PC_DO_PAULO)
+    // o aparelho tirado já não tem casal
+    expect(await como(PC_DO_PAULO, 'select 1 from public.casais')).toEqual([])
+  })
+
+  it('a pessoa muda o nome e o avatar; só os seus', async () => {
+    await como(PAULO, `update public.membros set nome = 'Paulo M', avatar = '🐻' where id = public.meu_membro_id()`)
+    const vistos = await como<{ nome: string; avatar: string | null }>(PC_DA_ELA, 'select nome, avatar from public.membros')
+    expect(vistos.find((m) => m.nome === 'Paulo M')?.avatar).toBe('🐻')
+
+    // não muda o do par (a regra por linha ignora a alteração sem erro)
+    await como(PAULO, `update public.membros set avatar = '💥' where nome = $1`, [nomeEla])
+    const ela = await como<{ avatar: string | null }>(PC_DA_ELA, `select avatar from public.membros where nome = $1`, [nomeEla])
+    expect(ela[0].avatar).toBeNull()
+  })
+
+  it('o nome não pode repetir o do par nem ficar vazio; o avatar tem limite', async () => {
+    await expect(
+      como(PAULO, `update public.membros set nome = lower($1) where id = public.meu_membro_id()`, [nomeEla]),
+    ).rejects.toThrow(/membros_nome_unico/)
+    await expect(
+      como(PAULO, `update public.membros set nome = '  ' where id = public.meu_membro_id()`),
+    ).rejects.toThrow()
+    await expect(
+      como(PAULO, `update public.membros set avatar = $1 where id = public.meu_membro_id()`, ['x'.repeat(13)]),
+    ).rejects.toThrow()
   })
 })

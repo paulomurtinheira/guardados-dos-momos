@@ -830,3 +830,75 @@ begin
 exception when others then
   raise notice 'pg_cron indisponível: %', sqlerrm;
 end $$;
+
+-- ============================================================================
+-- Etapa 10: perfil e aparelhos
+--
+--   membros.avatar   um emoji que a pessoa escolhe para o seu perfil
+--   aparelhos.nome   como o aparelho se chama ("iPhone", "Computador"...), para a pessoa os reconhecer
+--   aparelhos.visto_em  a última vez que o aparelho abriu a app
+-- Cada pessoa vê os seus aparelhos (não os do par), muda o nome do aparelho onde está e pode tirar
+-- da lista os outros.
+-- ============================================================================
+
+alter table public.membros add column if not exists avatar text
+  check (avatar is null or char_length(avatar) between 1 and 12);
+alter table public.aparelhos add column if not exists nome text
+  check (nome is null or char_length(btrim(nome)) between 1 and 40);
+alter table public.aparelhos add column if not exists visto_em timestamptz not null default now();
+
+grant update (nome, avatar) on public.membros to authenticated;
+
+-- Regista que este aparelho abriu a app agora e, se vier um nome, guarda-o.
+create or replace function public.registar_aparelho(p_nome text default null)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.aparelhos
+  set visto_em = now(),
+      nome = coalesce(nullif(btrim(p_nome), ''), nome)
+  where user_id = auth.uid()
+$$;
+
+-- Os aparelhos da pessoa que está a usar a app (inclui o próprio, marcado em `este`).
+create or replace function public.meus_aparelhos()
+returns table (id uuid, nome text, visto_em timestamptz, criado_em timestamptz, este boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select a.user_id, a.nome, a.visto_em, a.criado_em, a.user_id = auth.uid()
+  from public.aparelhos a
+  where a.membro_id = public.meu_membro_id()
+  order by a.criado_em
+$$;
+
+-- Tira da lista um outro aparelho da mesma pessoa. Nunca o próprio, nem aparelhos do par.
+-- Devolve quantos tirou (0 ou 1).
+create or replace function public.remover_aparelho(p_id uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_linhas integer;
+begin
+  delete from public.aparelhos
+  where user_id = p_id
+    and membro_id = public.meu_membro_id()
+    and user_id <> auth.uid();
+  get diagnostics v_linhas = row_count;
+  return v_linhas;
+end;
+$$;
+
+revoke all on function public.registar_aparelho(text) from public, anon;
+revoke all on function public.meus_aparelhos() from public, anon;
+revoke all on function public.remover_aparelho(uuid) from public, anon;
+grant execute on function public.registar_aparelho(text) to authenticated;
+grant execute on function public.meus_aparelhos() to authenticated;
+grant execute on function public.remover_aparelho(uuid) to authenticated;

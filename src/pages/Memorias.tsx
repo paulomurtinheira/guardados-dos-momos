@@ -1,12 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useState } from 'react'
+import { CalendarioMemorias, type VistaCalendario } from '../components/CalendarioMemorias'
 import { DetalheMemoria } from '../components/DetalheMemoria'
 import { FormularioMemoria } from '../components/FormularioMemoria'
 import { LivroMemorias } from '../components/LivroMemorias'
+import type { Dia } from '../lib/datas'
 import { useHoje } from '../hooks/useHoje'
 import { useMemorias } from '../hooks/useMemorias'
 
-type Ecra = { tipo: 'livro' } | { tipo: 'detalhe'; id: string } | { tipo: 'formulario'; id: string | null }
+type Ecra = { tipo: 'livro' } | { tipo: 'detalhe'; id: string } | { tipo: 'formulario'; id: string | null; dia?: Dia }
 
 interface MemoriasProps {
   cliente: SupabaseClient
@@ -17,6 +19,10 @@ export function Memorias({ cliente, casalId }: MemoriasProps) {
   const [estado, urls, acoes] = useMemorias(cliente, casalId)
   const [ecra, setEcra] = useState<Ecra>({ tipo: 'livro' })
   const hoje = useHoje()
+  const [vista, setVista] = useState<'lista' | 'calendario'>(
+    () => (localStorage.getItem('guardados-memorias-vista') === 'calendario' ? 'calendario' : 'lista'),
+  )
+  const [calendario, setCalendario] = useState<VistaCalendario | null>(null)
 
   if (estado.tipo === 'a-carregar') {
     return <p className="mensagem-ecra">🤍 A carregar…</p>
@@ -46,6 +52,7 @@ export function Memorias({ cliente, casalId }: MemoriasProps) {
       <FormularioMemoria
         inicial={aberta}
         hoje={hoje}
+        diaInicial={ecra.dia}
         urls={urls}
         aoGuardar={async (dados, novas, removidas) => {
           const falha = await acoes.guardar(dados, novas, removidas, aberta ?? undefined)
@@ -86,7 +93,35 @@ export function Memorias({ cliente, casalId }: MemoriasProps) {
         + Nova memória
       </button>
 
-      <LivroMemorias memorias={memorias} urls={urls} aoAbrir={(m) => setEcra({ tipo: 'detalhe', id: m.id })} />
+      <div className="alternar" role="group" aria-label="Como ver as memórias">
+        {(['lista', 'calendario'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={vista === v}
+            onClick={() => {
+              setVista(v)
+              localStorage.setItem('guardados-memorias-vista', v)
+            }}
+          >
+            {v === 'lista' ? 'Lista' : 'Calendário'}
+          </button>
+        ))}
+      </div>
+
+      {vista === 'lista' ? (
+        <LivroMemorias memorias={memorias} urls={urls} aoAbrir={(m) => setEcra({ tipo: 'detalhe', id: m.id })} />
+      ) : (
+        <CalendarioMemorias
+          memorias={memorias}
+          urls={urls}
+          hoje={hoje}
+          vista={calendario ?? { ano: hoje.ano, mes: hoje.mes, dia: null }}
+          aoMudarVista={setCalendario}
+          aoAbrir={(m) => setEcra({ tipo: 'detalhe', id: m.id })}
+          aoCriarNoDia={(dia) => setEcra({ tipo: 'formulario', id: null, dia })}
+        />
+      )}
     </section>
   )
 }

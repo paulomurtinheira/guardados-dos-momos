@@ -19,8 +19,8 @@ export function CartaoRecado({ cliente, membros, eu }: CartaoRecadoProps) {
   const [erro, setErro] = useState<string | null>(null)
   const outro = membros.find((m) => m.id !== eu)
 
-  // Sem a outra pessoa no casal ainda não há a quem deixar recados
-  if (!eu || !outro || estado.tipo !== 'pronto') return null
+  // Mesmo sem a outra pessoa no casal já se pode deixar recados: ficam à espera dela
+  if (!eu || estado.tipo !== 'pronto') return null
 
   const recebido = ultimoRecebido(estado.recados, eu)
 
@@ -35,7 +35,7 @@ export function CartaoRecado({ cliente, membros, eu }: CartaoRecadoProps) {
       {recebido && (
         <div className={`cartao recado${recebido.lido ? '' : ' recado-novo'}`}>
           <span className="cartao-rotulo">
-            💌 {recebido.lido ? 'Último recado' : 'Recado novo'} de {outro.nome} · {formatarMomento(recebido.criadoEm)}
+            💌 {recebido.lido ? 'Último recado' : 'Recado novo'} de {outro?.nome ?? 'alguém'} · {formatarMomento(recebido.criadoEm)}
           </span>
           <p className="recado-texto">{recebido.texto}</p>
           {!recebido.lido && (
@@ -50,7 +50,7 @@ export function CartaoRecado({ cliente, membros, eu }: CartaoRecadoProps) {
           )}
         </div>
       )}
-      <CaixaRecado para={outro.nome} aoEnviar={acoes.enviar} />
+      <CaixaRecado para={outro?.nome ?? null} aoEnviar={acoes.enviar} />
     </>
   )
 }

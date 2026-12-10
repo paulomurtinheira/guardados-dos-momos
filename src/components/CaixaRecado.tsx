@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { MAX_RECADO } from '../lib/recados'
 
 interface CaixaRecadoProps {
-  /** Para quem é. */
-  para: string
+  /** Para quem é; null se a outra pessoa ainda não entrou no casal. */
+  para: string | null
   /** Devolve uma mensagem de erro, ou null se enviou. */
   aoEnviar: (texto: string) => Promise<string | null>
 }
@@ -30,7 +30,7 @@ export function CaixaRecado({ para, aoEnviar }: CaixaRecadoProps) {
   return (
     <form className="formulario caixa-recado" onSubmit={submeter}>
       <label className="campo">
-        <span>Deixar um recado para {para}</span>
+        <span>{para ? `Deixar um recado para ${para}` : 'Deixar um recado'}</span>
         <textarea
           rows={2}
           maxLength={MAX_RECADO}
@@ -46,6 +46,9 @@ export function CaixaRecado({ para, aoEnviar }: CaixaRecadoProps) {
         <p className="erro" role="alert">
           {erro}
         </p>
+      )}
+      {!para && (
+        <p className="aviso">Ainda só estás tu no casal. O recado fica à espera da outra pessoa.</p>
       )}
       {enviado && <p className="aviso">Enviado 💌</p>}
       <button type="submit" className="botao" disabled={aEnviar || texto.trim() === ''}>

@@ -117,6 +117,37 @@ export function agruparPorMes(memorias: Memoria[]): CapituloMes[] {
   return capitulos
 }
 
+/** Dias do mês (28 a 31). */
+export function diasDoMes(ano: number, mes: number): number {
+  return new Date(Date.UTC(ano, mes, 0)).getUTCDate()
+}
+
+/**
+ * A grelha de um mês para o calendário: semanas de segunda a domingo, com `null` nas casas
+ * antes do dia 1 e depois do último dia.
+ */
+export function grelhaDoMes(ano: number, mes: number): Array<Array<number | null>> {
+  const antes = (new Date(Date.UTC(ano, mes - 1, 1)).getUTCDay() + 6) % 7 // segunda = 0
+  const casas: Array<number | null> = [
+    ...Array<null>(antes).fill(null),
+    ...Array.from({ length: diasDoMes(ano, mes) }, (_, i) => i + 1),
+  ]
+  while (casas.length % 7 !== 0) casas.push(null)
+  const semanas: Array<Array<number | null>> = []
+  for (let i = 0; i < casas.length; i += 7) semanas.push(casas.slice(i, i + 7))
+  return semanas
+}
+
+/** As memórias de um mês, por dia do mês. */
+export function memoriasDoMesPorDia(memorias: Memoria[], ano: number, mes: number): Map<number, Memoria[]> {
+  const porDia = new Map<number, Memoria[]>()
+  for (const m of ordenarMemorias(memorias)) {
+    if (m.dia.ano !== ano || m.dia.mes !== mes) continue
+    porDia.set(m.dia.dia, [...(porDia.get(m.dia.dia) ?? []), m])
+  }
+  return porDia
+}
+
 /** Quantas fotos ainda se podem acrescentar. */
 export function fotosQueFaltam(jaTem: number): number {
   return Math.max(0, MAX_FOTOS - jaTem)

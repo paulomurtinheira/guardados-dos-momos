@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   agruparPorMes,
   colunasMemoria,
+  diasDoMes,
   fotosQueFaltam,
+  grelhaDoMes,
+  memoriasDoMesPorDia,
   memoriasDasLinhas,
   ordenarMemorias,
   validarMemoria,
@@ -119,5 +122,49 @@ describe('fotosQueFaltam', () => {
     expect(fotosQueFaltam(4)).toBe(2)
     expect(fotosQueFaltam(6)).toBe(0)
     expect(fotosQueFaltam(9)).toBe(0)
+  })
+})
+
+describe('calendário', () => {
+  it('conta os dias do mês, também em anos bissextos', () => {
+    expect(diasDoMes(2024, 2)).toBe(29)
+    expect(diasDoMes(2025, 2)).toBe(28)
+    expect(diasDoMes(2026, 12)).toBe(31)
+    expect(diasDoMes(2026, 4)).toBe(30)
+  })
+
+  it('a grelha começa na segunda-feira', () => {
+    // 1 de janeiro de 2024 foi uma segunda-feira
+    const jan = grelhaDoMes(2024, 1)
+    expect(jan[0][0]).toBe(1)
+    expect(jan[0]).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(jan).toHaveLength(5)
+    expect(jan[4]).toEqual([29, 30, 31, null, null, null, null])
+  })
+
+  it('deixa casas vazias antes do dia 1 e só tem semanas inteiras', () => {
+    // 1 de fevereiro de 2024 foi uma quinta-feira: três casas vazias
+    const fev = grelhaDoMes(2024, 2)
+    expect(fev[0]).toEqual([null, null, null, 1, 2, 3, 4])
+    expect(fev.flat().filter((d) => d !== null)).toHaveLength(29)
+    expect(fev.every((semana) => semana.length === 7)).toBe(true)
+  })
+
+  it('um domingo no dia 1 fica na última casa da primeira semana', () => {
+    // 1 de setembro de 2024 foi um domingo
+    expect(grelhaDoMes(2024, 9)[0]).toEqual([null, null, null, null, null, null, 1])
+  })
+
+  it('agrupa as memórias do mês por dia, ignorando outros meses', () => {
+    const lista = [
+      memoria('a', '2026-12-10'),
+      memoria('b', '2026-12-10', { criadoEm: '2026-12-10T20:00:00Z' }),
+      memoria('c', '2026-12-25'),
+      memoria('d', '2026-11-10'),
+      memoria('e', '2025-12-10'),
+    ]
+    const porDia = memoriasDoMesPorDia(lista, 2026, 12)
+    expect([...porDia.keys()].sort((x, y) => x - y)).toEqual([10, 25])
+    expect(porDia.get(10)?.map((m) => m.id)).toEqual(['b', 'a'])
   })
 })

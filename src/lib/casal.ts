@@ -16,6 +16,8 @@ export interface Membro {
   /** Id estável da pessoa (não muda ao reinstalar a app). */
   id: string
   nome: string
+  /** Emoji escolhido no perfil; null se ainda não escolheu. */
+  avatar: string | null
 }
 
 /** Linha da tabela `casais` tal como chega da base de dados. */

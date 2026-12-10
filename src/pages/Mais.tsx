@@ -6,6 +6,7 @@ import { CodigoCasal } from '../components/CodigoCasal'
 import type { Casal, Membro } from '../lib/casal'
 import { Listas } from './Listas'
 import { Notas } from './Notas'
+import { Perfil } from './Perfil'
 import { Recados } from './Recados'
 
 interface MaisProps {
@@ -14,23 +15,28 @@ interface MaisProps {
   membros: Membro[]
   /** Id da pessoa que está a usar este telemóvel. */
   eu: string | null
+  guardarPerfil: (nome: string, avatar: string | null) => Promise<string | null>
 }
 
-type Ecra = 'menu' | 'recados' | 'listas' | 'notas'
+type Ecra = 'menu' | 'recados' | 'listas' | 'notas' | 'perfil'
 
 const ENTRADAS: Array<[Exclude<Ecra, 'menu'>, string, string, string]> = [
   ['recados', '💌', 'Recados', 'Mensagens curtas um para o outro'],
   ['listas', '📝', 'Listas', 'Compras, filmes, sítios a visitar'],
   ['notas', '🗒️', 'Notas', 'Ideias, planos e coisas para lembrar'],
+  ['perfil', '🪪', 'Perfil e aparelhos', 'O teu nome, o teu emoji e onde entraste'],
 ]
 
-export function Mais({ cliente, casal, membros, eu }: MaisProps) {
+export function Mais({ cliente, casal, membros, eu, guardarPerfil }: MaisProps) {
   const [ecra, setEcra] = useState<Ecra>('menu')
   const voltar = () => setEcra('menu')
 
   if (ecra === 'recados') return <Recados cliente={cliente} membros={membros} eu={eu} aoVoltar={voltar} />
   if (ecra === 'listas') return <Listas cliente={cliente} aoVoltar={voltar} />
   if (ecra === 'notas') return <Notas cliente={cliente} aoVoltar={voltar} />
+  if (ecra === 'perfil') {
+    return <Perfil cliente={cliente} membros={membros} eu={eu} guardarPerfil={guardarPerfil} aoVoltar={voltar} />
+  }
 
   return (
     <section>
@@ -60,7 +66,9 @@ export function Mais({ cliente, casal, membros, eu }: MaisProps) {
       <div className="cartao conta">
         <span className="cartao-rotulo">O vosso casal</span>
         <span className="cartao-valor">
-          {membros.map((m) => (m.id === eu ? `${m.nome} (tu)` : m.nome)).join(' & ')}
+          {membros
+            .map((m) => `${m.avatar ? `${m.avatar} ` : ''}${m.nome}${m.id === eu ? ' (tu)' : ''}`)
+            .join(' & ')}
         </span>
       </div>
 
