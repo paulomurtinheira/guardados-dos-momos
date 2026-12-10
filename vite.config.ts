@@ -12,6 +12,25 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'icon.svg'],
+      workbox: {
+        // Os avisos (push) e o toque neles: public/push.js
+        importScripts: ['push.js'],
+        runtimeCaching: [
+          {
+            // Os dados do casal (só leituras). Com internet vêm sempre frescos; sem ela (ou se a
+            // rede demorar mais de 6 s) mostra-se a última cópia guardada no telemóvel.
+            // Fotos e ficheiros ficam de fora: precisam de internet.
+            urlPattern: /^https:\/\/[a-z0-9]+\.supabase\.co\/rest\/v1\//,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'dados-do-casal',
+              networkTimeoutSeconds: 6,
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
+      },
       manifest: {
         name: 'Guardados dos Momos',
         short_name: 'Momos',

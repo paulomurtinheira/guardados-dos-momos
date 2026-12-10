@@ -1,6 +1,8 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState } from 'react'
 import { mensagemDeErro } from '../lib/erros'
+import { eFalhaDeRede, lerSessaoGuardada } from '../lib/sessao'
+import { chaveSessao } from '../lib/supabase'
 
 export interface EstadoSessao {
   aCarregar: boolean
@@ -25,8 +27,19 @@ export function useSessao(cliente: SupabaseClient): [EstadoSessao, () => void] {
     }
 
     async function iniciar() {
-      const { data } = await cliente.auth.getSession()
+      const { data, error: falhaSessao } = await cliente.auth.getSession()
       if (data.session) return definir(data.session)
+
+      // Sem internet o supabase-js não consegue renovar um token expirado e devolve "sem sessão".
+      // Entrar de novo agora criaria outra pessoa e perdia-se o lugar no casal: usa-se a sessão
+      // guardada. Os dados vêm do que ficou guardado no telemóvel, e a sessão renova-se quando
+      // voltar a internet.
+      if (eFalhaDeRede(falhaSessao)) {
+        const guardada = lerSessaoGuardada(localStorage.getItem(chaveSessao))
+        if (guardada) return definir(guardada)
+        if (ativo) setEstado({ aCarregar: false, sessao: null, erro: mensagemDeErro(falhaSessao) })
+        return
+      }
 
       const { data: novo, error } = await cliente.auth.signInAnonymously()
       if (!ativo) return

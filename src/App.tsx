@@ -5,6 +5,7 @@ import { Casca } from './components/Casca'
 import { LigarCasal } from './components/LigarCasal'
 import { TabBar, type SeparadorId } from './components/TabBar'
 import { useCasal, type AcoesCasal } from './hooks/useCasal'
+import { useOnline } from './hooks/useOnline'
 import { useSessao } from './hooks/useSessao'
 import type { Casal, Membro } from './lib/casal'
 import { supabase } from './lib/supabase'
@@ -100,10 +101,17 @@ interface PrincipalProps {
 
 function Principal({ cliente, casal, membros, eu, acoes }: PrincipalProps) {
   const [ativo, setAtivo] = useState<SeparadorId>('inicio')
+  const online = useOnline()
 
   return (
     <div className="app">
       <main className="conteudo">
+        {!online && (
+          <p className="aviso-offline" role="status">
+            Sem internet. Estás a ver o que ficou guardado da última vez; para guardar coisas novas
+            precisas de ligação.
+          </p>
+        )}
         {ativo === 'inicio' && (
           <Inicio
             cliente={cliente}

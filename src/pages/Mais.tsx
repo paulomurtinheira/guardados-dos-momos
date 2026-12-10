@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useState } from 'react'
+import { CartaoAvisos } from '../components/CartaoAvisos'
 import { CodigoCasal } from '../components/CodigoCasal'
 import type { Casal, Membro } from '../lib/casal'
 import { Listas } from './Listas'
@@ -50,6 +51,8 @@ export function Mais({ cliente, casal, membros, eu }: MaisProps) {
           </li>
         ))}
       </ul>
+
+      <CartaoAvisos cliente={cliente} />
 
       <div className="cartao conta">
         <span className="cartao-rotulo">O vosso casal</span>

@@ -1,5 +1,5 @@
 -- Guardados dos Momos — Etapa 3: casal sem contas (nome + código do casal);
--- Etapa 4: dates, tiers e fotos; Etapa 5: presentes; Etapa 6: memórias; Etapa 7: recados, listas e notas (no fim deste ficheiro).
+-- Etapa 4: dates, tiers e fotos; Etapa 5: presentes; Etapa 6: memórias; Etapa 7: recados, listas e notas; Etapa 8: avisos no telemóvel (no fim deste ficheiro).
 -- Colar no Supabase: SQL Editor → New query → Run. Pode correr-se mais de uma vez.
 --
 -- Não há email nem palavra-passe. Cada telemóvel entra sozinho como utilizador anónimo
@@ -683,3 +683,142 @@ create policy notas_editar on public.notas
 drop policy if exists notas_apagar on public.notas;
 create policy notas_apagar on public.notas
   for delete to authenticated using (casal_id = public.meu_casal_id());
+
+-- ============================================================================
+-- Etapa 8: avisos no telemóvel (notificações push)
+--
+--   subscricoes_push   o "endereço" de cada telemóvel para receber avisos. Cada pessoa só
+--                      vê e mexe nas suas. Também guarda se quer os avisos de "novidades"
+--   avisos_enviados    registo dos avisos já enviados (para nunca enviar o mesmo duas vezes).
+--                      Ninguém da app lhe toca: só a função "avisar" (que usa a chave de serviço)
+--
+-- Quem envia é a função "avisar" (supabase/functions/avisar). A base de dados chama-a:
+--   - quando se guarda um recado, memória, date, presente ou nota (gatilhos abaixo);
+--   - todos os dias de manhã, para o mesversário e o lembrete de dates marcados.
+-- Estes dois pedidos usam as extensões pg_net e pg_cron do Supabase.
+-- ============================================================================
+
+create table if not exists public.subscricoes_push (
+  id uuid primary key default gen_random_uuid(),
+  membro_id uuid not null default public.meu_membro_id() references public.membros (id) on delete cascade,
+  -- Só os serviços de push dos navegadores (Chrome/Android, Apple, Firefox, Edge). A função envia
+  -- para este endereço, por isso não pode ser um endereço qualquer
+  endpoint text not null unique check (
+    char_length(endpoint) between 20 and 1000
+    and endpoint ~ '^https://([a-z0-9-]+\.)*(googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)/'
+  ),
+  p256dh text not null check (char_length(p256dh) between 20 and 200),
+  auth text not null check (char_length(auth) between 8 and 100),
+  -- avisos de memórias, dates, presentes e notas novos (os recados e os lembretes vão sempre)
+  novidades boolean not null default true,
+  criado_em timestamptz not null default now()
+);
+
+create index if not exists subscricoes_push_membro_idx on public.subscricoes_push (membro_id);
+
+create table if not exists public.avisos_enviados (
+  chave text primary key,
+  criado_em timestamptz not null default now()
+);
+
+alter table public.subscricoes_push enable row level security;
+alter table public.avisos_enviados enable row level security;
+
+revoke all on public.subscricoes_push from anon, authenticated;
+revoke all on public.avisos_enviados from anon, authenticated;
+
+-- membro_id vem sempre do próprio telemóvel (valor por defeito)
+grant select, delete on public.subscricoes_push to authenticated;
+grant insert (endpoint, p256dh, auth) on public.subscricoes_push to authenticated;
+grant update (novidades) on public.subscricoes_push to authenticated;
+
+drop policy if exists subscricoes_push_ver on public.subscricoes_push;
+create policy subscricoes_push_ver on public.subscricoes_push
+  for select to authenticated using (membro_id = public.meu_membro_id());
+
+drop policy if exists subscricoes_push_criar on public.subscricoes_push;
+create policy subscricoes_push_criar on public.subscricoes_push
+  for insert to authenticated with check (membro_id = public.meu_membro_id());
+
+drop policy if exists subscricoes_push_mudar on public.subscricoes_push;
+create policy subscricoes_push_mudar on public.subscricoes_push
+  for update to authenticated
+  using (membro_id = public.meu_membro_id()) with check (membro_id = public.meu_membro_id());
+
+drop policy if exists subscricoes_push_apagar on public.subscricoes_push;
+create policy subscricoes_push_apagar on public.subscricoes_push
+  for delete to authenticated using (membro_id = public.meu_membro_id());
+
+-- Extensões que fazem os pedidos à função. Se não existirem (por exemplo, nos testes locais)
+-- o resto do esquema fica igual e os avisos simplesmente não saem.
+do $$
+begin
+  create extension if not exists pg_net with schema extensions;
+exception when others then
+  raise notice 'pg_net indisponível: %', sqlerrm;
+end $$;
+
+do $$
+begin
+  create extension if not exists pg_cron;
+exception when others then
+  raise notice 'pg_cron indisponível: %', sqlerrm;
+end $$;
+
+-- Pede à função "avisar" para avisar a outra pessoa de que há uma coisa nova. Envia só o tipo e
+-- o id: a função lê o resto da base de dados. Um aviso falhado NUNCA impede de guardar.
+-- O pedido só sai quando a transação termina (se for anulada, não sai).
+create or replace function public.avisar_novidade()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform net.http_post(
+    url := 'https://qknluwkuasebdasiksdg.supabase.co/functions/v1/avisar',
+    body := jsonb_build_object('tipo', tg_argv[0], 'id', new.id)
+  );
+  return new;
+exception when others then
+  return new;
+end;
+$$;
+
+revoke all on function public.avisar_novidade() from public, anon, authenticated;
+
+drop trigger if exists recados_avisar on public.recados;
+create trigger recados_avisar after insert on public.recados
+  for each row execute function public.avisar_novidade('recado');
+
+drop trigger if exists memorias_avisar on public.memorias;
+create trigger memorias_avisar after insert on public.memorias
+  for each row execute function public.avisar_novidade('memoria');
+
+drop trigger if exists dates_avisar on public.dates;
+create trigger dates_avisar after insert on public.dates
+  for each row execute function public.avisar_novidade('date');
+
+drop trigger if exists presentes_avisar on public.presentes;
+create trigger presentes_avisar after insert on public.presentes
+  for each row execute function public.avisar_novidade('presente');
+
+drop trigger if exists notas_avisar on public.notas;
+create trigger notas_avisar after insert on public.notas
+  for each row execute function public.avisar_novidade('nota');
+
+-- Todos os dias às 8:30 (UTC): mesversário e lembrete dos dates marcados para hoje.
+-- (cron.schedule com o mesmo nome atualiza o que já existe.)
+do $$
+begin
+  perform cron.schedule(
+    'avisos-diarios',
+    '30 8 * * *',
+    $cron$select net.http_post(
+      url := 'https://qknluwkuasebdasiksdg.supabase.co/functions/v1/avisar',
+      body := '{"tipo": "diario"}'::jsonb
+    )$cron$
+  );
+exception when others then
+  raise notice 'pg_cron indisponível: %', sqlerrm;
+end $$;

@@ -766,3 +766,26 @@ button.tier[aria-pressed='true'] {
   font-size: 1.3rem;
   cursor: pointer;
 }
+/* Avisos e modo sem internet */
+.avisos {
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 16px;
+}
+
+.avisos .chip {
+  text-align: left;
+  min-height: 44px;
+  height: auto;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.aviso-offline {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--rosa-claro);
+  color: var(--texto);
+  font-size: 0.85rem;
+}

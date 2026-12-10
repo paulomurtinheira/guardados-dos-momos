@@ -47,6 +47,18 @@ const SIMULACAO_SUPABASE = `
   grant usage on schema storage to anon, authenticated;
   grant all on storage.objects to anon, authenticated;
   grant execute on function storage.foldername(text) to anon, authenticated;
+
+  -- pg_net do Supabase: aqui só regista os pedidos que a base de dados faria à função "avisar"
+  create schema net;
+  create table net.pedidos (id serial primary key, url text, body jsonb);
+  create function net.http_post(
+    url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
+    headers jsonb default '{}'::jsonb, timeout_milliseconds integer default 5000
+  ) returns bigint language plpgsql as $$
+  begin
+    insert into net.pedidos (url, body) values (url, body);
+    return 1;
+  end $$;
 `
 
 let db: PGlite
@@ -1026,5 +1038,174 @@ describe('notas', () => {
 
   it('qualquer um dos dois apaga', async () => {
     expect(await como(PAULO, `delete from public.notas where id = $1 returning id`, [notaId])).toHaveLength(1)
+  })
+})
+
+describe('avisos no telemóvel (push)', () => {
+  const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/abc123def456ghi789'
+  const CHAVES = ['BKp4t8X1Uy9pnG2LoMeAWb2QmNVnHwBJ', 'authsecret1234']
+  let euPaulo = ''
+
+  beforeAll(async () => {
+    euPaulo = (await como<{ membro_id: string }>(PAULO, 'select membro_id from public.aparelhos'))[0].membro_id
+    if ((await como(OUTRO, 'select 1 from public.aparelhos')).length === 0) {
+      await como(OUTRO, `select public.criar_casal('Outra')`)
+    }
+  })
+
+  describe('subscrições', () => {
+    it('cada pessoa regista o seu telemóvel; o dono preenche-se sozinho e as novidades começam ligadas', async () => {
+      const [s] = await como<{ membro_id: string; novidades: boolean }>(
+        PAULO,
+        `insert into public.subscricoes_push (endpoint, p256dh, auth) values ($1, $2, $3) returning membro_id, novidades`,
+        [ENDPOINT, ...CHAVES],
+      )
+      expect(s).toEqual({ membro_id: euPaulo, novidades: true })
+    })
+
+    it('só a própria pessoa vê as suas; nem o par, nem outros casais, nem anónimos', async () => {
+      expect(await como(PAULO, 'select 1 from public.subscricoes_push')).toHaveLength(1)
+      expect(await como(ELA, 'select 1 from public.subscricoes_push')).toEqual([])
+      expect(await como(OUTRO, 'select 1 from public.subscricoes_push')).toEqual([])
+      expect(await como(INTRUSO, 'select 1 from public.subscricoes_push')).toEqual([])
+      await expect(como(null, 'select 1 from public.subscricoes_push')).rejects.toThrow(/permission denied/)
+    })
+
+    it('ninguém regista um telemóvel em nome de outra pessoa', async () => {
+      await expect(
+        como(
+          ELA,
+          `insert into public.subscricoes_push (membro_id, endpoint, p256dh, auth) values ($1, $2, $3, $4)`,
+          [euPaulo, 'https://fcm.googleapis.com/fcm/send/outro1234567890', ...CHAVES],
+        ),
+      ).rejects.toThrow(/permission denied/)
+    })
+
+    it('só aceita endereços dos serviços de push dos navegadores', async () => {
+      const tentar = (endpoint: string) =>
+        como(ELA, `insert into public.subscricoes_push (endpoint, p256dh, auth) values ($1, $2, $3)`, [
+          endpoint,
+          ...CHAVES,
+        ])
+      for (const mau of [
+        'http://fcm.googleapis.com/fcm/send/abc123def456ghi789',
+        'https://localhost/fcm/send/abc123def456ghi789',
+        'https://169.254.169.254/latest/meta-data/abc123',
+        'https://fcm.googleapis.com.exemplo.pt/abc123def456',
+        'https://exemplo.pt/fcm.googleapis.com/abc123def456',
+      ]) {
+        await expect(tentar(mau)).rejects.toThrow(/check/)
+      }
+      for (const bom of [
+        'https://web.push.apple.com/QAbc123def456ghi789jkl',
+        'https://updates.push.services.mozilla.com/wpush/v2/abc123def456',
+        'https://wns2-par02p.notify.windows.com/w/?token=abc123',
+      ]) {
+        await expect(tentar(bom)).resolves.toHaveLength(0)
+        await como(ELA, 'delete from public.subscricoes_push')
+      }
+    })
+
+    it('o mesmo telemóvel não se regista duas vezes', async () => {
+      await expect(
+        como(PAULO, `insert into public.subscricoes_push (endpoint, p256dh, auth) values ($1, $2, $3)`, [
+          ENDPOINT,
+          ...CHAVES,
+        ]),
+      ).rejects.toThrow(/unique/)
+    })
+
+    it('a pessoa liga e desliga as novidades, mas não muda mais nada nem mexe nas do par', async () => {
+      expect(
+        await como(PAULO, `update public.subscricoes_push set novidades = false returning novidades`),
+      ).toEqual([{ novidades: false }])
+      await expect(
+        como(PAULO, `update public.subscricoes_push set endpoint = 'https://fcm.googleapis.com/fcm/send/x123456789012'`),
+      ).rejects.toThrow(/permission denied/)
+      await expect(
+        como(PAULO, `update public.subscricoes_push set membro_id = gen_random_uuid()`),
+      ).rejects.toThrow(/permission denied/)
+      expect(await como(ELA, `update public.subscricoes_push set novidades = true returning id`)).toEqual([])
+    })
+
+    it('a pessoa apaga a sua; o par não apaga', async () => {
+      expect(await como(ELA, 'delete from public.subscricoes_push returning id')).toEqual([])
+      expect(await como(PAULO, 'delete from public.subscricoes_push returning id')).toHaveLength(1)
+    })
+  })
+
+  describe('registo de avisos enviados', () => {
+    it('as pessoas da app não lhe tocam', async () => {
+      for (const quem of [PAULO, ELA, INTRUSO, null]) {
+        await expect(como(quem, 'select * from public.avisos_enviados')).rejects.toThrow(/permission denied/)
+        await expect(como(quem, `insert into public.avisos_enviados (chave) values ('x')`)).rejects.toThrow(
+          /permission denied/,
+        )
+      }
+    })
+  })
+
+  describe('pedidos à função "avisar"', () => {
+    const pedidosDe = async (tipo: string) =>
+      (await db.query<{ body: { tipo: string; id: string } }>(`select body from net.pedidos where body->>'tipo' = $1`, [tipo]))
+        .rows.map((r) => r.body)
+
+    it('um recado novo pede o aviso, só com o tipo e o id', async () => {
+      const [r] = await como<{ id: string }>(PAULO, `insert into public.recados (texto) values ('Olá') returning id`)
+      expect(await pedidosDe('recado')).toContainEqual({ tipo: 'recado', id: r.id })
+    })
+
+    it('memórias, dates, presentes e notas novos também', async () => {
+      const [m] = await como<{ id: string }>(
+        PAULO,
+        `insert into public.memorias (titulo, dia) values ('Praia', '2026-07-01') returning id`,
+      )
+      const [d] = await como<{ id: string }>(PAULO, `insert into public.dates (titulo) values ('Cinema') returning id`)
+      const [p] = await como<{ id: string }>(PAULO, `insert into public.presentes (titulo) values ('Livro') returning id`)
+      const [n] = await como<{ id: string }>(PAULO, `insert into public.notas (titulo) values ('Viagem') returning id`)
+      expect(await pedidosDe('memoria')).toContainEqual({ tipo: 'memoria', id: m.id })
+      expect(await pedidosDe('date')).toContainEqual({ tipo: 'date', id: d.id })
+      expect(await pedidosDe('presente')).toContainEqual({ tipo: 'presente', id: p.id })
+      expect(await pedidosDe('nota')).toContainEqual({ tipo: 'nota', id: n.id })
+    })
+
+    it('reservar um presente em segredo NÃO avisa ninguém', async () => {
+      const antes = (await db.query('select count(*)::int as n from net.pedidos')).rows[0] as { n: number }
+      const [p] = await como<{ id: string }>(ELA, `insert into public.presentes (titulo) values ('Cachecol') returning id`)
+      await como(PAULO, `insert into public.presente_reservas (presente_id) values ($1)`, [p.id])
+      const depois = (await db.query('select count(*)::int as n from net.pedidos')).rows[0] as { n: number }
+      // só o pedido do presente novo (a reserva não faz pedido nenhum)
+      expect(depois.n - antes.n).toBe(1)
+    })
+
+    it('editar ou apagar não pede avisos', async () => {
+      const [n] = await como<{ id: string }>(PAULO, `select id from public.notas limit 1`)
+      const antes = (await db.query('select count(*)::int as n from net.pedidos')).rows[0] as { n: number }
+      await como(PAULO, `update public.notas set titulo = 'Viagem a dois' where id = $1`, [n.id])
+      await como(PAULO, `delete from public.notas where id = $1`, [n.id])
+      const depois = (await db.query('select count(*)::int as n from net.pedidos')).rows[0] as { n: number }
+      expect(depois.n).toBe(antes.n)
+    })
+
+    it('se o pedido falhar, guardar funciona na mesma', async () => {
+      await db.exec(`alter function net.http_post(text, jsonb, jsonb, jsonb, integer) rename to http_post_ok`)
+      await db.exec(`
+        create function net.http_post(
+          url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
+          headers jsonb default '{}'::jsonb, timeout_milliseconds integer default 5000
+        ) returns bigint language plpgsql as $f$ begin raise exception 'sem rede'; end $f$
+      `)
+      try {
+        const [r] = await como<{ id: string }>(PAULO, `insert into public.recados (texto) values ('Mesmo assim') returning id`)
+        expect(r.id).toBeTruthy()
+      } finally {
+        await db.exec('drop function net.http_post(text, jsonb, jsonb, jsonb, integer)')
+        await db.exec('alter function net.http_post_ok(text, jsonb, jsonb, jsonb, integer) rename to http_post')
+      }
+    })
+
+    it('as pessoas da app não chamam a função dos gatilhos', async () => {
+      await expect(como(PAULO, 'select public.avisar_novidade()')).rejects.toThrow(/permission denied/)
+    })
   })
 })
