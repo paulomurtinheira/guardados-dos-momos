@@ -1,0 +1,81 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.conteudo {
+  flex: 1;
+  overflow-y: auto;
+  padding: calc(env(safe-area-inset-top) + 28px) 24px 24px;
+}
+
+/* Cabeçalho de cada página */
+.pagina-titulo {
+  font-size: 2rem;
+  color: var(--rosa-escuro);
+}
+
+.pagina-subtitulo {
+  margin: 4px 0 24px;
+  color: var(--texto-suave);
+}
+
+/* Estado vazio, enquanto a funcionalidade não existe */
+.vazio {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  padding: 40px 20px;
+  text-align: center;
+  background: var(--creme-escuro);
+  border-radius: var(--raio);
+  color: var(--texto-suave);
+}
+
+.vazio-icone {
+  font-size: 2.5rem;
+}
+
+/* Barra de separadores */
+.tabs {
+  display: flex;
+  justify-content: space-around;
+  height: calc(var(--altura-tabs) + env(safe-area-inset-bottom));
+  padding: 8px 8px env(safe-area-inset-bottom);
+  background: var(--creme);
+  border-top: 1px solid var(--creme-escuro);
+}
+
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  background: none;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.tab svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tab[aria-current='page'] {
+  color: var(--rosa-escuro);
+}
+
+.tab[aria-current='page'] svg {
+  fill: var(--rosa-claro);
+}

@@ -1,0 +1,49 @@
+:root {
+  --creme: #fff8f3;
+  --creme-escuro: #f8ede6;
+  --rosa-claro: #f6c7d0;
+  --rosa: #e48fa2;
+  --rosa-escuro: #c9667d;
+  --texto: #5a3a44;
+  --texto-suave: #9a7b84;
+
+  --fonte-titulo: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  --fonte-corpo: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+
+  --raio: 20px;
+  --altura-tabs: 64px;
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--creme);
+  color: var(--texto);
+  font-family: var(--fonte-corpo);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  /* Evita o "puxar para atualizar" a mexer no ecrã inteiro */
+  overscroll-behavior-y: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--fonte-titulo);
+  font-weight: 400;
+  font-style: italic;
+  margin: 0;
+}
