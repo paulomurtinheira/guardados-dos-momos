@@ -13,6 +13,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'icon.svg'],
       workbox: {
+        // Inclui as letras (woff2) para a app ficar igual sem internet
+        globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico}'],
         // Os avisos (push) e o toque neles: public/push.js
         importScripts: ['push.js'],
         runtimeCaching: [
@@ -38,8 +40,8 @@ export default defineConfig({
         lang: 'pt-PT',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#fff9fb',
-        background_color: '#fff9fb',
+        theme_color: '#fff1e2',
+        background_color: '#fff1e2',
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },

@@ -80,7 +80,7 @@ export function TabBar({ ativo, aoEscolher }: TabBarProps) {
           onClick={() => aoEscolher(s.id)}
         >
           {s.icone}
-          {s.nome}
+          <span>{s.nome}</span>
         </button>
       ))}
     </nav>

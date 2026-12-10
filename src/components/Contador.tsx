@@ -1,5 +1,6 @@
 import type { Marcos } from '../lib/casal'
 import { decompor, diasEntre, proximoMesversario, type Dia } from '../lib/datas'
+import { Mascote } from './Mascote'
 import { descreverDuracao, formatarData, plural, rotuloMeses } from '../lib/texto'
 
 interface ContadorProps {
@@ -22,18 +23,21 @@ export function Contador({ marcos, hoje, subtitulo, aoEditar }: ContadorProps) {
       <p className="pagina-subtitulo">{subtitulo}</p>
 
       <div className="hero">
-        <span className="hero-rotulo">
-          <span className="coracao-bate" aria-hidden="true">
-            💗
-          </span>{' '}
-          Juntos há
-        </span>
-        <span className="hero-numero">{diasNamoro}</span>
-        <span className="hero-unidade">{plural(diasNamoro, 'dia', 'dias')}</span>
-        <span className="hero-detalhe">{descreverDuracao(decompor(marcos.namoro, hoje))}</span>
+        <div className="hero-texto">
+          <span className="hero-rotulo">
+            <span className="coracao-bate" aria-hidden="true">
+              💗
+            </span>{' '}
+            Juntos há
+          </span>
+          <span className="hero-numero">{diasNamoro}</span>
+          <span className="hero-unidade">{plural(diasNamoro, 'dia', 'dias')}</span>
+          <span className="hero-detalhe">{descreverDuracao(decompor(marcos.namoro, hoje))}</span>
+        </div>
+        <Mascote />
       </div>
 
-      <div className="cartao">
+      <div className="cartao cor-amarelo tilt-dir">
         <span className="cartao-rotulo">
           {proximo.diasAte === 0
             ? '🎉 É hoje!'
@@ -53,7 +57,7 @@ export function Contador({ marcos, hoje, subtitulo, aoEditar }: ContadorProps) {
         )}
       </div>
 
-      <div className="cartao">
+      <div className="cartao cor-menta tilt-esq">
         <span className="cartao-rotulo">Desde que nos conhecemos</span>
         <span className="cartao-valor">
           {diasConhecer} {plural(diasConhecer, 'dia', 'dias')}

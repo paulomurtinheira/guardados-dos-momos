@@ -6,7 +6,7 @@ export type Tema = 'claro' | 'escuro'
 
 export const CHAVE_TEMA = 'guardados-tema'
 
-export const COR_DA_BARRA: Record<Tema, string> = { claro: '#fff9fb', escuro: '#17121a' }
+export const COR_DA_BARRA: Record<Tema, string> = { claro: '#fff1e2', escuro: '#2b1a40' }
 
 export function eraPreferencia(valor: unknown): valor is Preferencia {
   return valor === 'auto' || valor === 'claro' || valor === 'escuro'

@@ -1,67 +1,65 @@
-/* Cores. O tema claro é o de base; o escuro vem do atributo data-tema="escuro" que o
-   index.html (antes de a app abrir) e src/lib/tema.ts põem na raiz. */
+@import '@fontsource/fredoka/latin-500.css';
+@import '@fontsource/fredoka/latin-600.css';
+@import '@fontsource/caveat/latin-600.css';
+@import '@fontsource/caveat/latin-700.css';
+
+/* Visual "fofo + diário": autocolantes de cores vivas com contorno, papel pautado, fita-cola e
+   post-its. O tema claro é o de base; o escuro vem de data-tema="escuro" (index.html + tema.ts). */
 :root {
-  --fundo: #fff9fb;
+  --fundo: #fff1e2;
+  --linha: #f2dcc2;
   --superficie: #ffffff;
-  --superficie-2: #fff0f4;
+  --superficie-2: #ffe8cf;
   --elevado: #ffffff;
   --campo: #ffffff;
-  --borda: #fbe1e8;
-  --barra: rgb(255 249 251 / 0.88);
+  --tinta: #4a2545;
+  --barra: #fffaf3;
 
-  --rosa-claro: #fbd3dd;
-  --rosa: #ec7b96;
-  --destaque-texto: #c93d68;
-  --sobre-destaque: #ffffff;
+  /* Cores dos autocolantes: iguais nos dois temas, com texto escuro por cima */
+  --rosa-sticker: #ff8fb8;
+  --amarelo: #ffd84d;
+  --menta: #8ee3c8;
+  --lilas: #c9b8ff;
+  --tinta-fixa: #4a2545;
 
-  --texto: #4d2f3b;
-  --texto-suave: #8d6c78;
+  --rosa-claro: #ffc2dc;
+  --rosa: #ff6fa3;
+  --destaque-texto: #d62f75;
+  --titulo: #e5407f;
+  --sobre-destaque: #4a2545;
 
-  --gradiente-hero: linear-gradient(135deg, #ff7aa2 0%, #ff8e9e 45%, #ffb184 100%);
-  --gradiente-botao: linear-gradient(135deg, #d93a72 0%, #ec5b73 100%);
-  --gradiente-titulo: linear-gradient(90deg, #d0336b 0%, #ee6a45 100%);
-  --brilho:
-    radial-gradient(60% 40% at 0% 0%, rgb(255 160 190 / 0.35), transparent),
-    radial-gradient(50% 35% at 100% 8%, rgb(255 200 150 / 0.3), transparent);
+  --texto: #4a2545;
+  --texto-suave: #8a5f7e;
 
-  --sombra: 0 2px 12px rgb(214 80 120 / 0.1);
-  --sombra-botao: 0 4px 14px rgb(217 58 114 / 0.35);
+  --sombra: 4px 4px 0 var(--tinta);
 
-  --fonte-titulo: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  --fonte-titulo: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  --fonte-mao: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
   --fonte-corpo: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
 
   --raio: 22px;
-  --altura-tabs: 64px;
+  --altura-tabs: 70px;
 
   color-scheme: light;
 }
 
 :root[data-tema='escuro'] {
-  --fundo: #17121a;
-  --superficie: #231a29;
-  --superficie-2: #2e2336;
-  --elevado: #3a2d44;
-  --campo: #2a2032;
-  --borda: #3b2d45;
-  --barra: rgb(23 18 26 / 0.88);
+  --fundo: #2b1a40;
+  --linha: #36244f;
+  --superficie: #3a2656;
+  --superficie-2: #46306a;
+  --elevado: #4b3470;
+  --campo: #33214b;
+  --tinta: #150a22;
+  --barra: #33214b;
 
-  --rosa-claro: #5b2d44;
-  --rosa: #f08aa6;
-  --destaque-texto: #ff9fba;
-  --sobre-destaque: #ffffff;
+  --rosa-claro: #6b3566;
+  --rosa: #ff8fb8;
+  --destaque-texto: #ffa6c9;
+  --titulo: #ffc2dd;
 
-  --texto: #f7eaf0;
-  --texto-suave: #bda6b3;
-
-  --gradiente-hero: linear-gradient(135deg, #c2336f 0%, #8a3fa8 100%);
-  --gradiente-botao: linear-gradient(135deg, #d6407a 0%, #a23fb5 100%);
-  --gradiente-titulo: linear-gradient(90deg, #ff8fb1 0%, #c9a0ff 100%);
-  --brilho:
-    radial-gradient(60% 40% at 0% 0%, rgb(190 50 110 / 0.3), transparent),
-    radial-gradient(50% 35% at 100% 8%, rgb(110 60 190 / 0.28), transparent);
-
-  --sombra: 0 2px 14px rgb(0 0 0 / 0.35);
-  --sombra-botao: 0 4px 16px rgb(162 63 181 / 0.35);
+  --texto: #f7eaf9;
+  --texto-suave: #cdb4e6;
 
   color-scheme: dark;
 }
@@ -97,8 +95,8 @@ h1,
 h2,
 h3 {
   font-family: var(--fonte-titulo);
-  font-weight: 400;
-  font-style: italic;
+  font-weight: 600;
+  font-style: normal;
   margin: 0;
 }
 
