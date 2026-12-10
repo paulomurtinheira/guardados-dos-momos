@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useState } from 'react'
+import { BarraPaineis, usePainel, type InfoPainel } from '../components/Paineis'
 import { CalendarioMemorias, type VistaCalendario } from '../components/CalendarioMemorias'
 import { DetalheMemoria } from '../components/DetalheMemoria'
 import { FormularioMemoria } from '../components/FormularioMemoria'
@@ -7,21 +8,32 @@ import { LivroMemorias } from '../components/LivroMemorias'
 import type { Dia } from '../lib/datas'
 import { useHoje } from '../hooks/useHoje'
 import { useMemorias } from '../hooks/useMemorias'
+import type { Casal } from '../lib/casal'
+import { PAINEIS_MEMORIAS, type PainelMemorias } from '../lib/navegacao'
+import { Album } from './Album'
+import { Balanco } from './Balanco'
 
 type Ecra = { tipo: 'livro' } | { tipo: 'detalhe'; id: string } | { tipo: 'formulario'; id: string | null; dia?: Dia }
 
+const PAINEIS: Array<InfoPainel<PainelMemorias>> = [
+  { id: 'lista', icone: '📖', nome: 'Livro' },
+  { id: 'calendario', icone: '🗓️', nome: 'Calendário' },
+  { id: 'album', icone: '📷', nome: 'Álbum' },
+  { id: 'ano', icone: '🏆', nome: 'O nosso ano' },
+]
+
 interface MemoriasProps {
   cliente: SupabaseClient
-  casalId: string
+  casal: Casal
+  eu: string | null
+  painelInicial?: PainelMemorias
 }
 
-export function Memorias({ cliente, casalId }: MemoriasProps) {
-  const [estado, urls, acoes] = useMemorias(cliente, casalId)
+export function Memorias({ cliente, casal, eu, painelInicial }: MemoriasProps) {
+  const [estado, urls, acoes] = useMemorias(cliente, casal.id)
   const [ecra, setEcra] = useState<Ecra>({ tipo: 'livro' })
   const hoje = useHoje()
-  const [vista, setVista] = useState<'lista' | 'calendario'>(
-    () => (localStorage.getItem('guardados-memorias-vista') === 'calendario' ? 'calendario' : 'lista'),
-  )
+  const [painel, escolherPainel] = usePainel('memorias', PAINEIS_MEMORIAS, painelInicial)
   const [calendario, setCalendario] = useState<VistaCalendario | null>(null)
 
   if (estado.tipo === 'a-carregar') {
@@ -84,8 +96,28 @@ export function Memorias({ cliente, casalId }: MemoriasProps) {
     )
   }
 
+  const barra = <BarraPaineis paineis={PAINEIS} ativo={painel} aoEscolher={escolherPainel} rotulo="Memórias" />
+
+  if (painel === 'album') {
+    return (
+      <>
+        {barra}
+        <Album cliente={cliente} casalId={casal.id} />
+      </>
+    )
+  }
+  if (painel === 'ano') {
+    return (
+      <>
+        {barra}
+        <Balanco cliente={cliente} casal={casal} eu={eu} />
+      </>
+    )
+  }
+
   return (
     <section>
+      {barra}
       <h1 className="pagina-titulo">Memórias</h1>
       <p className="pagina-subtitulo">O livro dos nossos momentos, mês a mês</p>
 
@@ -93,23 +125,7 @@ export function Memorias({ cliente, casalId }: MemoriasProps) {
         + Nova memória
       </button>
 
-      <div className="alternar" role="group" aria-label="Como ver as memórias">
-        {(['lista', 'calendario'] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={vista === v}
-            onClick={() => {
-              setVista(v)
-              localStorage.setItem('guardados-memorias-vista', v)
-            }}
-          >
-            {v === 'lista' ? 'Lista' : 'Calendário'}
-          </button>
-        ))}
-      </div>
-
-      {vista === 'lista' ? (
+      {painel === 'lista' ? (
         <LivroMemorias memorias={memorias} urls={urls} aoAbrir={(m) => setEcra({ tipo: 'detalhe', id: m.id })} />
       ) : (
         <CalendarioMemorias

@@ -7,7 +7,7 @@ import { Convite } from '../components/Convite'
 import { FormularioMarcos } from '../components/FormularioMarcos'
 import { useHoje } from '../hooks/useHoje'
 import type { Casal, Marcos, Membro } from '../lib/casal'
-import type { EcraMais } from '../lib/navegacao'
+import type { Destino } from '../lib/navegacao'
 
 interface InicioProps {
   cliente: SupabaseClient
@@ -16,11 +16,12 @@ interface InicioProps {
   /** Id da pessoa que está a usar este telemóvel. */
   eu: string | null
   guardarDatas: (marcos: Marcos) => Promise<string | null>
-  /** Abre um ecrã do menu "Mais". */
-  aoAbrirMais: (ecra: EcraMais) => void
+  /** Leva a um painel de outro separador. */
+  aoAbrir: (destino: Destino) => void
+  aoAbrirDefinicoes: () => void
 }
 
-export function Inicio({ cliente, casal, membros, eu, guardarDatas, aoAbrirMais }: InicioProps) {
+export function Inicio({ cliente, casal, membros, eu, guardarDatas, aoAbrir, aoAbrirDefinicoes }: InicioProps) {
   const [aEditar, setAEditar] = useState(false)
   const hoje = useHoje()
 
@@ -46,6 +47,11 @@ export function Inicio({ cliente, casal, membros, eu, guardarDatas, aoAbrirMais 
 
   return (
     <>
+      <div className="inicio-topo">
+        <button type="button" className="botao-texto" onClick={aoAbrirDefinicoes}>
+          ⚙️ Definições
+        </button>
+      </div>
       <Contador
         marcos={casal.marcos}
         hoje={hoje}
@@ -53,10 +59,10 @@ export function Inicio({ cliente, casal, membros, eu, guardarDatas, aoAbrirMais 
         aoEditar={() => setAEditar(true)}
       />
       {membros.length < 2 && <Convite codigo={casal.codigoConvite} />}
-      <CartaoCartas cliente={cliente} hoje={hoje} aoAbrir={aoAbrirMais} eu={eu} />
+      <CartaoCartas cliente={cliente} hoje={hoje} aoAbrir={aoAbrir} eu={eu} />
       <CartaoNesteDia cliente={cliente} hoje={hoje} />
-      <CartaoContagens cliente={cliente} hoje={hoje} aoAbrir={aoAbrirMais} />
-      <CartaoHoje cliente={cliente} hoje={hoje} aoAbrir={aoAbrirMais} membros={membros} eu={eu} />
+      <CartaoContagens cliente={cliente} hoje={hoje} aoAbrir={aoAbrir} />
+      <CartaoHoje cliente={cliente} hoje={hoje} aoAbrir={aoAbrir} membros={membros} eu={eu} />
       <CartaoRecado cliente={cliente} membros={membros} eu={eu} />
     </>
   )

@@ -1411,3 +1411,49 @@ button.tier[aria-pressed='true'] {
 .balanco > :first-child {
   grid-column: 1 / -1;
 }
+
+/* Barra de painéis dentro de cada separador */
+.paineis {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  margin: 0 -4px 16px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.paineis::-webkit-scrollbar {
+  display: none;
+}
+
+.painel-botao {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 2px solid var(--tinta);
+  border-radius: 999px;
+  background: var(--superficie-2);
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.painel-botao[aria-selected='true'] {
+  background: var(--amarelo);
+  color: var(--tinta-fixa);
+  font-weight: 600;
+  box-shadow: 2px 2px 0 var(--tinta);
+}
+
+.inicio-topo {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.inicio-topo .botao-texto {
+  margin: 0;
+  padding: 0 4px;
+}

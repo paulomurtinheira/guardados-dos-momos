@@ -18,7 +18,7 @@ interface BalancoProps {
   cliente: SupabaseClient
   casal: Casal
   eu: string | null
-  aoVoltar: () => void
+  aoVoltar?: () => void
 }
 
 export function Balanco({ cliente, casal, eu, aoVoltar }: BalancoProps) {

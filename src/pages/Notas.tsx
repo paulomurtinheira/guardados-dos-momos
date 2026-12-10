@@ -6,7 +6,7 @@ import { formatarMomento } from '../lib/texto'
 
 interface NotasProps {
   cliente: SupabaseClient
-  aoVoltar: () => void
+  aoVoltar?: () => void
 }
 
 type Ecra = { tipo: 'lista' } | { tipo: 'formulario'; id: string | null }
@@ -60,9 +60,11 @@ export function Notas({ cliente, aoVoltar }: NotasProps) {
 
   return (
     <section>
-      <button type="button" className="botao-texto voltar" onClick={aoVoltar}>
-        ← Voltar
-      </button>
+      {aoVoltar && (
+        <button type="button" className="botao-texto voltar" onClick={aoVoltar}>
+          ← Voltar
+        </button>
+      )}
       <h1 className="pagina-titulo">Notas</h1>
       <p className="pagina-subtitulo">Ideias, planos e coisas para lembrar</p>
 

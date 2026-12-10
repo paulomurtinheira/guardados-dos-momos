@@ -19,7 +19,7 @@ import {
 } from '../lib/desejos'
 import { formatarData } from '../lib/texto'
 
-export function Desejos({ cliente, aoVoltar }: { cliente: SupabaseClient; aoVoltar: () => void }) {
+export function Desejos({ cliente, aoVoltar }: { cliente: SupabaseClient; aoVoltar?: () => void }) {
   const [estado, acoes] = useTabela<LinhaDesejo, Desejo>(cliente, 'desejos', 'id, titulo, categoria, feito_em, criado_em', desejoDaLinha)
   const hoje = useHoje()
   const [titulo, setTitulo] = useState('')

@@ -12,7 +12,7 @@ interface PerguntaProps {
   cliente: SupabaseClient
   membros: Membro[]
   eu: string | null
-  aoVoltar: () => void
+  aoVoltar?: () => void
 }
 
 export function Pergunta({ cliente, membros, eu, aoVoltar }: PerguntaProps) {

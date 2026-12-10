@@ -6,7 +6,7 @@ interface CartaoAvisosProps {
   cliente: SupabaseClient
 }
 
-/** Em Mais: ligar e desligar os avisos neste telemóvel. */
+/** Nas Definições: ligar e desligar os avisos neste telemóvel. */
 export function CartaoAvisos({ cliente }: CartaoAvisosProps) {
   const [estado, acoes] = usePush(cliente)
   const [erro, setErro] = useState<string | null>(null)

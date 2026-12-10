@@ -13,7 +13,7 @@ interface HumorProps {
   cliente: SupabaseClient
   membros: Membro[]
   eu: string | null
-  aoVoltar: () => void
+  aoVoltar?: () => void
 }
 
 export function Humor({ cliente, membros, eu, aoVoltar }: HumorProps) {

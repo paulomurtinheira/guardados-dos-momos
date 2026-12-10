@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
+import type { SeparadorId } from '../lib/navegacao'
 
-export type SeparadorId = 'inicio' | 'memorias' | 'dates' | 'presentes' | 'mais'
+export type { SeparadorId }
 
 interface Separador {
   id: SeparadorId
@@ -40,24 +41,22 @@ const SEPARADORES: Separador[] = [
     ),
   },
   {
-    id: 'presentes',
-    nome: 'Presentes',
+    id: 'nos',
+    nome: 'Nós',
     icone: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="4" y="10.5" width="16" height="9.5" rx="2" />
-        <rect x="3" y="7.5" width="18" height="3" rx="1.5" />
-        <path d="M12 7.5V20M12 7.5c-1.4-3-5-3.2-5-1.2s3.4 1.2 5 1.2Zm0 0c1.4-3 5-3.2 5-1.2s-3.4 1.2-5 1.2Z" />
+        <path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5v-3.5H4A1.5 1.5 0 0 1 2.5 15V7A1.5 1.5 0 0 1 4 5.5Z" />
+        <path d="M12 13.2c-2.4-1.8-3.4-3.1-3.4-4.3a1.7 1.7 0 0 1 3.4-.5 1.7 1.7 0 0 1 3.4.5c0 1.2-1 2.5-3.4 4.3Z" />
       </svg>
     ),
   },
   {
-    id: 'mais',
-    nome: 'Mais',
+    id: 'organizar',
+    nome: 'Organizar',
     icone: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none" />
-        <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
-        <circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none" />
+        <rect x="4" y="3.5" width="16" height="17" rx="3" />
+        <path d="m8 9 1.5 1.5L12 8M8 15l1.5 1.5L12 14M14.5 9.5H17M14.5 15.5H17" />
       </svg>
     ),
   },

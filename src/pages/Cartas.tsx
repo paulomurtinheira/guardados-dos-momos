@@ -23,7 +23,7 @@ interface CartasProps {
   cliente: SupabaseClient
   membros: Membro[]
   eu: string | null
-  aoVoltar: () => void
+  aoVoltar?: () => void
 }
 
 type Separador = 'recebidas' | 'escrever' | 'minhas'

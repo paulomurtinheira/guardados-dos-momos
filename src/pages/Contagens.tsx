@@ -19,7 +19,7 @@ import { formatarData } from '../lib/texto'
 
 const EMOJIS = ['✈️', '🎫', '🏖️', '🎂', '🏠', '💍', '🎄', '💗']
 
-export function Contagens({ cliente, aoVoltar }: { cliente: SupabaseClient; aoVoltar: () => void }) {
+export function Contagens({ cliente, aoVoltar }: { cliente: SupabaseClient; aoVoltar?: () => void }) {
   const [estado, acoes] = useTabela<LinhaContagem, Contagem>(cliente, 'contagens', 'id, titulo, dia, emoji', contagemDaLinha)
   const hoje = useHoje()
   const [titulo, setTitulo] = useState('')

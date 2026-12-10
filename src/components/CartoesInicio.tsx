@@ -6,7 +6,7 @@ import { compararDias, lerIso, type Dia } from '../lib/datas'
 import type { DateCasal, EstadoDate } from '../lib/dates'
 import { humorDaLinha, humorDoDia, type Humor, type LinhaHumor } from '../lib/humor'
 import type { Memoria } from '../lib/memorias'
-import type { EcraMais } from '../lib/navegacao'
+import type { Destino } from '../lib/navegacao'
 import { nesteDia } from '../lib/nesteDia'
 import { perguntaDoDia, respostaDaLinha, type LinhaResposta, type Resposta } from '../lib/perguntas'
 import type { Membro } from '../lib/casal'
@@ -15,7 +15,7 @@ import { plural } from '../lib/texto'
 interface Base {
   cliente: SupabaseClient
   hoje: Dia
-  aoAbrir: (ecra: EcraMais) => void
+  aoAbrir: (destino: Destino) => void
 }
 
 /** "Neste dia, há N anos": memórias e dates do mesmo dia em anos anteriores. */
@@ -56,7 +56,7 @@ export function CartaoContagens({ cliente, hoje, aoAbrir }: Base) {
   if (proximas.length === 0) return null
 
   return (
-    <button type="button" className="cartao cor-menta tilt-dir cartao-botao" onClick={() => aoAbrir('contagens')}>
+    <button type="button" className="cartao cor-menta tilt-dir cartao-botao" onClick={() => aoAbrir({ separador: 'organizar', painel: 'contagens' })}>
       <span className="cartao-rotulo">⏳ A contar os dias</span>
       {proximas.map((c) => (
         <span key={c.id} className="cartao-valor">
@@ -80,14 +80,14 @@ export function CartaoHoje({ cliente, hoje, aoAbrir, membros, eu }: Base & { mem
 
   return (
     <div className="cartoes-hoje">
-      <button type="button" className="cartao cor-amarelo cartao-botao" onClick={() => aoAbrir('humor')}>
+      <button type="button" className="cartao cor-amarelo cartao-botao" onClick={() => aoAbrir({ separador: 'nos', painel: 'humor' })}>
         <span className="cartao-rotulo">Humor de hoje</span>
         <span className="cartao-valor">
           {meuHumor ? meuHumor.emoji : '🙂?'} {outro && humorDele ? ` ${outro.nome} ${humorDele.emoji}` : ''}
         </span>
         <span className="cartao-detalhe">{meuHumor ? 'Toca para mudar' : 'Como estás?'}</span>
       </button>
-      <button type="button" className="cartao cor-lilas cartao-botao" onClick={() => aoAbrir('pergunta')}>
+      <button type="button" className="cartao cor-lilas cartao-botao" onClick={() => aoAbrir({ separador: 'nos', painel: 'pergunta' })}>
         <span className="cartao-rotulo">Pergunta do dia</span>
         <span className="cartao-valor">{respondi ? '✓' : '💭'}</span>
         <span className="cartao-detalhe">
@@ -105,7 +105,7 @@ export function CartaoCartas({ cliente, hoje, aoAbrir, eu }: Base & { eu: string
   if (novas.length === 0) return null
 
   return (
-    <button type="button" className="cartao recado-novo cartao-botao" onClick={() => aoAbrir('cartas')}>
+    <button type="button" className="cartao recado-novo cartao-botao" onClick={() => aoAbrir({ separador: 'nos', painel: 'cartas' })}>
       <span className="cartao-rotulo">💌 {novas.length === 1 ? 'Tens uma carta nova' : `Tens ${novas.length} cartas novas`}</span>
       <span className="cartao-valor">{novas[0].titulo}</span>
       <span className="cartao-detalhe">Toca para abrir</span>

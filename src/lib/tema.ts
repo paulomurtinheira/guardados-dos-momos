@@ -1,4 +1,4 @@
-// Tema claro ou escuro. Por defeito segue o telemóvel; em Mais cada pessoa pode forçar um deles
+// Tema claro ou escuro. Por defeito segue o telemóvel; nas Definições cada pessoa pode forçar um deles
 // (a escolha fica só neste telemóvel).
 
 export type Preferencia = 'auto' | 'claro' | 'escuro'

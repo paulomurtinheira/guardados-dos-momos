@@ -6,7 +6,8 @@ import { MAX_ITEM, MAX_TITULO_LISTA, progresso, type Lista } from '../lib/listas
 
 interface ListasProps {
   cliente: SupabaseClient
-  aoVoltar: () => void
+  /** Sem isto não há botão de voltar (quando a página está dentro de um painel). */
+  aoVoltar?: () => void
 }
 
 export function Listas({ cliente, aoVoltar }: ListasProps) {
@@ -182,9 +183,11 @@ export function Listas({ cliente, aoVoltar }: ListasProps) {
 
   return (
     <section>
-      <button type="button" className="botao-texto voltar" onClick={aoVoltar}>
-        ← Voltar
-      </button>
+      {aoVoltar && (
+        <button type="button" className="botao-texto voltar" onClick={aoVoltar}>
+          ← Voltar
+        </button>
+      )}
       <h1 className="pagina-titulo">Listas</h1>
       <p className="pagina-subtitulo">Compras, filmes, sítios a visitar…</p>
 

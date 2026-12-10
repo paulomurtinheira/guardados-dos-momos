@@ -11,7 +11,7 @@ import { formatarData } from '../lib/texto'
 interface AlbumProps {
   cliente: SupabaseClient
   casalId: string
-  aoVoltar: () => void
+  aoVoltar?: () => void
 }
 
 export function Album({ cliente, casalId, aoVoltar }: AlbumProps) {

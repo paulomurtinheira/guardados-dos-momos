@@ -10,7 +10,7 @@ interface RecadosProps {
   cliente: SupabaseClient
   membros: Membro[]
   eu: string | null
-  aoVoltar: () => void
+  aoVoltar?: () => void
 }
 
 /** Todos os recados, dos dois, do mais recente para o mais antigo. */
@@ -21,9 +21,11 @@ export function Recados({ cliente, membros, eu, aoVoltar }: RecadosProps) {
 
   const cabecalho = (
     <>
-      <button type="button" className="botao-texto voltar" onClick={aoVoltar}>
-        ← Voltar
-      </button>
+      {aoVoltar && (
+        <button type="button" className="botao-texto voltar" onClick={aoVoltar}>
+          ← Voltar
+        </button>
+      )}
       <h1 className="pagina-titulo">Recados</h1>
       <p className="pagina-subtitulo">As mensagens que deixam um ao outro</p>
     </>

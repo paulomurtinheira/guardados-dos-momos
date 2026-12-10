@@ -12,9 +12,10 @@ import { supabase } from './lib/supabase'
 import { Dates } from './pages/Dates'
 import { Inicio } from './pages/Inicio'
 import { Memorias } from './pages/Memorias'
-import { Presentes } from './pages/Presentes'
-import type { EcraMais } from './lib/navegacao'
-import { Mais } from './pages/Mais'
+import type { Destino } from './lib/navegacao'
+import { Definicoes } from './pages/Definicoes'
+import { Nos } from './pages/Nos'
+import { Organizar } from './pages/Organizar'
 
 function App() {
   if (!supabase) {
@@ -102,8 +103,9 @@ interface PrincipalProps {
 
 function Principal({ cliente, casal, membros, eu, acoes }: PrincipalProps) {
   const [ativo, setAtivo] = useState<SeparadorId>('inicio')
-  // O ecrã de "Mais" para onde o Início quer ir; tocar no separador volta ao menu
-  const [maisEcra, setMaisEcra] = useState<EcraMais>('menu')
+  // O painel para onde o Início quer ir (some quando se toca num separador)
+  const [destino, setDestino] = useState<Destino | null>(null)
+  const [aVerDefinicoes, setAVerDefinicoes] = useState(false)
   const online = useOnline()
 
   return (
@@ -115,36 +117,64 @@ function Principal({ cliente, casal, membros, eu, acoes }: PrincipalProps) {
             precisas de ligação.
           </p>
         )}
-        {ativo === 'inicio' && (
-          <Inicio
-            cliente={cliente}
-            casal={casal}
-            membros={membros}
-            eu={eu}
-            guardarDatas={acoes.guardarDatas}
-            aoAbrirMais={(ecra) => {
-              setMaisEcra(ecra)
-              setAtivo('mais')
-            }}
-          />
-        )}
-        {ativo === 'memorias' && <Memorias cliente={cliente} casalId={casal.id} />}
-        {ativo === 'dates' && <Dates cliente={cliente} casalId={casal.id} membros={membros} eu={eu} />}
-        {ativo === 'presentes' && <Presentes cliente={cliente} membros={membros} eu={eu} />}
-        {ativo === 'mais' && <Mais
-            key={maisEcra}
+        {aVerDefinicoes ? (
+          <Definicoes
             cliente={cliente}
             casal={casal}
             membros={membros}
             eu={eu}
             guardarPerfil={acoes.guardarPerfil}
-            ecraInicial={maisEcra}
-          />}
+            aoVoltar={() => setAVerDefinicoes(false)}
+          />
+        ) : (
+          <>
+            {ativo === 'inicio' && (
+              <Inicio
+                cliente={cliente}
+                casal={casal}
+                membros={membros}
+                eu={eu}
+                guardarDatas={acoes.guardarDatas}
+                aoAbrir={(d) => {
+                  setDestino(d)
+                  setAtivo(d.separador)
+                }}
+                aoAbrirDefinicoes={() => setAVerDefinicoes(true)}
+              />
+            )}
+            {ativo === 'memorias' && (
+              <Memorias
+                cliente={cliente}
+                casal={casal}
+                eu={eu}
+                painelInicial={destino?.separador === 'memorias' ? destino.painel : undefined}
+              />
+            )}
+            {ativo === 'dates' && <Dates cliente={cliente} casalId={casal.id} membros={membros} eu={eu} />}
+            {ativo === 'nos' && (
+              <Nos
+                cliente={cliente}
+                membros={membros}
+                eu={eu}
+                painelInicial={destino?.separador === 'nos' ? destino.painel : undefined}
+              />
+            )}
+            {ativo === 'organizar' && (
+              <Organizar
+                cliente={cliente}
+                membros={membros}
+                eu={eu}
+                painelInicial={destino?.separador === 'organizar' ? destino.painel : undefined}
+              />
+            )}
+          </>
+        )}
       </main>
       <TabBar
         ativo={ativo}
         aoEscolher={(id) => {
-          setMaisEcra('menu')
+          setDestino(null)
+          setAVerDefinicoes(false)
           setAtivo(id)
         }}
       />

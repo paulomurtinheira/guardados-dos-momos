@@ -15,7 +15,7 @@ import {
 } from '../lib/segredos'
 import { formatarData } from '../lib/texto'
 
-export function Cofre({ cliente, eu, aoVoltar }: { cliente: SupabaseClient; eu: string | null; aoVoltar: () => void }) {
+export function Cofre({ cliente, eu, aoVoltar }: { cliente: SupabaseClient; eu: string | null; aoVoltar?: () => void }) {
   const [estado, acoes] = useTabela<LinhaSegredo, Segredo>(cliente, 'segredos', 'id, dono_id, titulo, texto, revela_em, criado_em', segredoDaLinha)
   const hoje = useHoje()
   const [editar, setEditar] = useState<Segredo | 'novo' | null>(null)
